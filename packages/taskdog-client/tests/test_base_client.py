@@ -8,6 +8,7 @@ from taskdog_client.base_client import BaseApiClient
 
 from taskdog_core.domain.exceptions.task_exceptions import (
     AuthenticationError,
+    ConflictError,
     ServerConnectionError,
     ServerError,
     TaskNotFoundException,
@@ -58,8 +59,9 @@ class TestBaseApiClient:
         [
             (404, TaskNotFoundException, "Task not found"),
             (400, TaskValidationError, "Validation failed"),
+            (409, ConflictError, "Task conflict"),
         ],
-        ids=["404_error", "400_error"],
+        ids=["404_error", "400_error", "409_error"],
     )
     def test_handle_error_status_codes(
         self, status_code, expected_exception, detail_message
@@ -112,7 +114,7 @@ class TestBaseApiClient:
         assert "502" in str(exc_info.value)
         assert "Server error occurred" in str(exc_info.value)
 
-    @pytest.mark.parametrize("status_code", [403, 405, 409, 429])
+    @pytest.mark.parametrize("status_code", [403, 405, 429])
     def test_handle_error_unmapped_status_raises_server_error(self, status_code):
         client = BaseApiClient(self.base_url, self.timeout)
         response = Mock()

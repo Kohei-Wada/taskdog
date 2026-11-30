@@ -12,6 +12,7 @@ from taskdog_core.application.validators.validator_registry import (
     TaskFieldValidatorRegistry,
 )
 from taskdog_core.domain.entities.task import Task
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 from taskdog_core.domain.repositories.task_repository import TaskRepository
 
 if TYPE_CHECKING:
@@ -142,6 +143,11 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
     def execute(self, input_dto: UpdateTaskInput) -> TaskUpdateOutput:
         """Execute task update.
 
+        When ``expected_version`` is provided, performs strict optimistic
+        locking and raises ``ConflictError`` without retrying on mismatch.
+        When ``expected_version`` is omitted, retries transient conflicts so
+        concurrent partial updates to disjoint fields merge cleanly.
+
         Args:
             input_dto: Task update input data
 
@@ -150,8 +156,21 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
 
         Raises:
             TaskNotFoundException: If task doesn't exist
+            ConflictError: If expected_version does not match current version
         """
+        if input_dto.expected_version is not None:
+            return self._execute_once(input_dto)
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: UpdateTaskInput) -> TaskUpdateOutput:
+        """Read, validate, mutate, and save a task once."""
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
+        if (
+            input_dto.expected_version is not None
+            and task.version != input_dto.expected_version
+        ):
+            raise ConflictError(input_dto.task_id, input_dto.expected_version)
+
         updated_fields: list[str] = []
 
         # Update each field type using specialized methods

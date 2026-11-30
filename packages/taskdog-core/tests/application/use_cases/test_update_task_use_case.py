@@ -488,3 +488,130 @@ class TestUpdateTaskUseCase:
         persisted_task = self.repository.get_by_id(task.id)
         assert persisted_task is not None
         assert len(persisted_task.daily_allocations) == 5  # 5 weekdays
+
+    def test_execute_with_expected_version_succeeds_and_increments(self):
+        """Test updating with matching expected_version succeeds and increments version."""
+        task = self.repository.create(name="Versioned", priority=1)
+        assert task.version == 1
+
+        result = self.use_case.execute(
+            UpdateTaskInput(task_id=task.id, priority=3, expected_version=1)
+        )
+
+        assert result.task.priority == 3
+        assert result.task.version == 2
+        persisted = self.repository.get_by_id(task.id)
+        assert persisted is not None
+        assert persisted.version == 2
+
+    def test_execute_with_stale_expected_version_raises_conflict_error(self):
+        """Test updating with stale expected_version raises ConflictError."""
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        task = self.repository.create(name="Versioned", priority=1)
+        self.use_case.execute(UpdateTaskInput(task_id=task.id, priority=2))
+
+        with pytest.raises(ConflictError):
+            self.use_case.execute(
+                UpdateTaskInput(task_id=task.id, priority=9, expected_version=1)
+            )
+
+        persisted = self.repository.get_by_id(task.id)
+        assert persisted is not None
+        assert persisted.priority == 2
+        assert persisted.version == 2
+
+    def test_execute_retries_transient_conflict_when_expected_version_omitted(self):
+        """Test unpinned update retries on transient ConflictError and merges."""
+        from unittest.mock import patch
+
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        task = self.repository.create(name="Original", priority=1)
+        original_save = self.repository.save
+        attempts = 0
+
+        def racing_save(candidate):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                # Simulate a concurrent writer advancing another field first
+                fresh = self.repository.get_by_id(task.id)
+                assert fresh is not None
+                fresh.name = "Concurrent Name"
+                original_save(fresh)
+                raise ConflictError(task.id, candidate.version)
+            original_save(candidate)
+
+        with patch.object(self.repository, "save", side_effect=racing_save):
+            result = self.use_case.execute(UpdateTaskInput(task_id=task.id, priority=5))
+
+        assert attempts == 2
+        assert result.task.priority == 5
+        assert result.task.name == "Concurrent Name"
+        assert result.task.version == 3
+
+    def test_execute_does_not_retry_save_conflict_when_expected_version_pinned(self):
+        """Test pinned update propagates ConflictError without retrying on save race."""
+        from unittest.mock import patch
+
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        task = self.repository.create(name="Pinned", priority=1)
+        attempts = 0
+
+        def racing_save(candidate):
+            nonlocal attempts
+            attempts += 1
+            raise ConflictError(task.id, candidate.version)
+
+        with (
+            patch.object(self.repository, "save", side_effect=racing_save),
+            pytest.raises(ConflictError),
+        ):
+            self.use_case.execute(
+                UpdateTaskInput(task_id=task.id, priority=5, expected_version=1)
+            )
+
+        assert attempts == 1
+
+    def test_execute_raises_conflict_error_when_retries_exhausted(self):
+        """Test unpinned update stops after bounded retries if conflicts persist."""
+        from unittest.mock import patch
+
+        from taskdog_core.application.use_cases.base import UseCase
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        task = self.repository.create(name="Contended", priority=1)
+        attempts = 0
+
+        def always_conflict(candidate):
+            nonlocal attempts
+            attempts += 1
+            raise ConflictError(task.id, candidate.version)
+
+        with (
+            patch.object(self.repository, "save", side_effect=always_conflict),
+            pytest.raises(ConflictError),
+        ):
+            self.use_case.execute(UpdateTaskInput(task_id=task.id, priority=5))
+
+        assert attempts == UseCase._DEFAULT_MAX_CONFLICT_RETRIES
+
+    def test_conflict_error_detail_kwarg_and_defaults(self):
+        """Test ConflictError supports detail kwarg, task_id, and default message."""
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        by_detail = ConflictError(detail="Custom 409 detail")
+        assert str(by_detail) == "Custom 409 detail"
+        assert by_detail.task_id is None
+
+        by_id = ConflictError(42, 3)
+        assert by_id.task_id == 42
+        assert by_id.expected_version == 3
+        assert "42" in str(by_id)
+        assert "3" in str(by_id)
+
+        default_err = ConflictError()
+        assert default_err.task_id is None
+        assert "modified concurrently" in str(default_err)

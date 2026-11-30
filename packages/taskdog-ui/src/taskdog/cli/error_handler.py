@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from taskdog.cli.context import CliContext
 from taskdog_core.domain.exceptions.task_exceptions import (
     AuthenticationError,
+    ConflictError,
     ServerConnectionError,
     ServerError,
     TaskNotFoundException,
@@ -49,7 +50,12 @@ def handle_task_errors[F: Callable[..., Any]](action_name: str) -> Callable[[F],
             except TaskNotFoundException as e:
                 console_writer.validation_error(str(e))
                 raise click.exceptions.Exit(1) from e
-            except (ServerConnectionError, AuthenticationError, ServerError) as e:
+            except (
+                ConflictError,
+                ServerConnectionError,
+                AuthenticationError,
+                ServerError,
+            ) as e:
                 console_writer.validation_error(str(e))
                 raise click.exceptions.Exit(1) from e
             except (click.exceptions.Exit, click.exceptions.Abort):
@@ -91,7 +97,12 @@ def handle_command_errors[F: Callable[..., Any]](action_name: str) -> Callable[[
 
             try:
                 return func(*args, **kwargs)
-            except (ServerConnectionError, AuthenticationError, ServerError) as e:
+            except (
+                ConflictError,
+                ServerConnectionError,
+                AuthenticationError,
+                ServerError,
+            ) as e:
                 console_writer.validation_error(str(e))
                 raise click.exceptions.Exit(1) from e
             except (click.exceptions.Exit, click.exceptions.Abort):

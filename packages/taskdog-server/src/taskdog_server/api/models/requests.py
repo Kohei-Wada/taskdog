@@ -59,6 +59,9 @@ class UpdateTaskRequest(BaseModel):
     )
     is_fixed: bool | None = Field(None, description="New fixed status")
     tags: list[str] | None = Field(None, description="New tags list")
+    expected_version: int | None = Field(
+        None, ge=1, description="Expected task version for optimistic locking"
+    )
 
     @field_validator("tags")
     @classmethod

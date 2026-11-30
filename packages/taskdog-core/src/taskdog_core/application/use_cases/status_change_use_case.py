@@ -68,6 +68,10 @@ class StatusChangeUseCase[TInput: SingleTaskInput](
             TaskNotFoundException: If task doesn't exist
             TaskValidationError: If validation fails
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: TInput) -> StatusChangeOutput:
+        """Read, validate, apply status change, and save once."""
         # 1. Get task from repository
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
 

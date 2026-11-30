@@ -481,6 +481,35 @@ class TestTasksRouter:
         logs = audit_log_repository.get_logs(query)
         assert len(logs) >= 1
 
+    def test_update_task_optimistic_locking_returns_409_on_stale_version(
+        self, client, task_factory
+    ):
+        """Test PATCH with stale expected_version returns 409 Conflict."""
+        task = task_factory.create(name="Contended", priority=1)
+        assert task.version == 1
+
+        # First update succeeds and bumps version to 2
+        first = client.patch(
+            f"/api/v1/tasks/{task.id}",
+            json={"priority": 5, "expected_version": 1},
+        )
+        assert first.status_code == 200
+        assert first.json()["version"] == 2
+
+        # Second update with stale version 1 fails with 409 Conflict
+        stale = client.patch(
+            f"/api/v1/tasks/{task.id}",
+            json={"priority": 10, "expected_version": 1},
+        )
+        assert stale.status_code == 409
+        assert "detail" in stale.json()
+
+        # Priority remains 5 at version 2
+        fetched = client.get(f"/api/v1/tasks/{task.id}")
+        assert fetched.status_code == 200
+        assert fetched.json()["priority"] == 5
+        assert fetched.json()["version"] == 2
+
 
 class TestTagFilterLimit:
     """Test the tags query parameter is bounded."""

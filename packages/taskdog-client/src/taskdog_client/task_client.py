@@ -82,6 +82,7 @@ class TaskClient:
         estimated_duration: float | None,
         is_fixed: bool | None,
         tags: list[str] | None,
+        expected_version: int | None = None,
     ) -> dict[str, Any]:
         """Build update task payload from optional parameters.
 
@@ -95,30 +96,24 @@ class TaskClient:
             estimated_duration: New estimated duration
             is_fixed: New fixed status
             tags: New tags list
+            expected_version: Expected task version for optimistic locking
 
         Returns:
             Dictionary with non-None fields
         """
-        payload: dict[str, Any] = {}
-        if name is not None:
-            payload["name"] = name
-        if priority is not None:
-            payload["priority"] = priority
-        if status is not None:
-            payload["status"] = status
-        if planned_start is not None:
-            payload["planned_start"] = planned_start.isoformat()
-        if planned_end is not None:
-            payload["planned_end"] = planned_end.isoformat()
-        if deadline is not None:
-            payload["deadline"] = deadline.isoformat()
-        if estimated_duration is not None:
-            payload["estimated_duration"] = estimated_duration
-        if is_fixed is not None:
-            payload["is_fixed"] = is_fixed
-        if tags is not None:
-            payload["tags"] = tags
-        return payload
+        raw_fields: dict[str, Any] = {
+            "name": name,
+            "priority": priority,
+            "status": status,
+            "planned_start": planned_start.isoformat() if planned_start else None,
+            "planned_end": planned_end.isoformat() if planned_end else None,
+            "deadline": deadline.isoformat() if deadline else None,
+            "estimated_duration": estimated_duration,
+            "is_fixed": is_fixed,
+            "tags": tags,
+            "expected_version": expected_version,
+        }
+        return {k: v for k, v in raw_fields.items() if v is not None}
 
     def update_task(
         self,
@@ -132,6 +127,7 @@ class TaskClient:
         estimated_duration: float | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
+        expected_version: int | None = None,
     ) -> TaskUpdateOutput:
         """Update task fields.
 
@@ -146,6 +142,7 @@ class TaskClient:
             estimated_duration: New estimated duration
             is_fixed: New fixed status
             tags: New tags list
+            expected_version: Expected task version for optimistic locking
 
         Returns:
             TaskUpdateOutput with updated task data
@@ -153,6 +150,7 @@ class TaskClient:
         Raises:
             TaskNotFoundException: If task not found
             TaskValidationError: If validation fails
+            ConflictError: If expected_version conflicts with current version
         """
         payload = self._build_update_payload(
             name,
@@ -164,6 +162,7 @@ class TaskClient:
             estimated_duration,
             is_fixed,
             tags,
+            expected_version,
         )
 
         data = self._base._request_json(

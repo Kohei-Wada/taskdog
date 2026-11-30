@@ -49,13 +49,14 @@ class TaskDbMapper:
         "estimated_duration",
         "is_fixed",
         "is_archived",
+        "version",
     )
 
     def _get_serialized_fields(self, task: Task) -> dict[str, Any]:
         """Extract and serialize all fields from a Task entity.
 
         This method centralizes field extraction logic to avoid duplication
-        across to_dict, to_model, and update_model methods.
+        across to_dict and to_model methods.
 
         Args:
             task: The Task entity to serialize
@@ -118,6 +119,7 @@ class TaskDbMapper:
         assert model.is_fixed is not None, "TaskModel.is_fixed must not be None"
         assert model.is_archived is not None, "TaskModel.is_archived must not be None"
         assert model.depends_on is not None, "TaskModel.depends_on must not be None"
+        assert model.version is not None, "TaskModel.version must not be None"
 
         # Read daily allocations from normalized table (Phase 3)
         daily_allocations: dict[date, float] = (
@@ -151,18 +153,5 @@ class TaskDbMapper:
             depends_on=depends_on,
             tags=tags,
             is_archived=model.is_archived,
+            version=model.version,
         )
-
-    def update_model(self, model: TaskModel, task: Task) -> None:
-        """Update an existing TaskModel instance with Task entity data.
-
-        This method is useful for update operations where you want to modify
-        an existing ORM instance rather than creating a new one.
-
-        Args:
-            model: The TaskModel instance to update
-            task: The Task entity with new data
-        """
-        for field, value in self._get_serialized_fields(task).items():
-            if field != "id":  # id should not be updated
-                setattr(model, field, value)

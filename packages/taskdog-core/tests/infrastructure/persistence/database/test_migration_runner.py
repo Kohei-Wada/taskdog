@@ -101,7 +101,7 @@ class TestRunMigrations:
             # Should now have alembic_version stamped
             inspector = inspect(engine)
             assert "alembic_version" in inspector.get_table_names()
-            assert get_current_revision(engine) == "006_remove_daily_allocations_json"
+            assert get_current_revision(engine) == "007_add_task_version_column"
         finally:
             engine.dispose()
 
@@ -115,7 +115,7 @@ class TestRunMigrations:
             run_migrations(engine)
 
             # Should still work and have correct revision
-            assert get_current_revision(engine) == "006_remove_daily_allocations_json"
+            assert get_current_revision(engine) == "007_add_task_version_column"
         finally:
             engine.dispose()
 
@@ -145,6 +145,7 @@ class TestRunMigrations:
                 "is_fixed",
                 "depends_on",
                 "is_archived",
+                "version",
             }
             assert columns == expected_columns
         finally:
@@ -309,7 +310,7 @@ class TestGetCurrentRevision:
         try:
             run_migrations(engine)
 
-            assert get_current_revision(engine) == "006_remove_daily_allocations_json"
+            assert get_current_revision(engine) == "007_add_task_version_column"
         finally:
             engine.dispose()
 
@@ -325,5 +326,35 @@ class TestGetCurrentRevision:
                 conn.commit()
 
             assert get_current_revision(engine) is None
+        finally:
+            engine.dispose()
+
+    def test_upgrades_006_database_to_007_with_default_version(self) -> None:
+        """Test upgrading from 006 adds version=1 to existing tasks."""
+        from alembic import command
+
+        engine = create_engine("sqlite:///:memory:")
+        try:
+            alembic_cfg = create_alembic_config(engine)
+            command.upgrade(alembic_cfg, "006_remove_daily_allocations_json")
+
+            with engine.connect() as conn:
+                conn.execute(
+                    text(
+                        "INSERT INTO tasks (name, status, created_at, updated_at, "
+                        "is_fixed, depends_on, is_archived) "
+                        "VALUES ('Legacy Task', 'PENDING', '2026-01-01', '2026-01-01', 0, '[]', 0)"
+                    )
+                )
+                conn.commit()
+
+            run_migrations(engine)
+
+            assert get_current_revision(engine) == "007_add_task_version_column"
+            with engine.connect() as conn:
+                version = conn.execute(
+                    text("SELECT version FROM tasks WHERE name = 'Legacy Task'")
+                ).scalar()
+            assert version == 1
         finally:
             engine.dispose()
