@@ -56,10 +56,9 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 
 [tool.coverage.run]
-omit = [
-    "*/migrations/*",
-    "*/migrations/versions/*",
-]
+# Alembic imports migration scripts under synthetic module names (e.g. "env_py"),
+# so --cov=taskdog_core cannot attribute them by package; match them by path.
+source_dirs = ["src/taskdog_core/infrastructure/persistence/database/migrations"]
 
 [tool.coverage.report]
 exclude_lines = [
