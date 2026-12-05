@@ -275,6 +275,7 @@ def update_task(
         estimated_duration=request.estimated_duration,
         is_fixed=request.is_fixed,
         tags=request.tags,
+        expected_version=request.expected_version,
     )
 
     # Broadcast WebSocket event in background

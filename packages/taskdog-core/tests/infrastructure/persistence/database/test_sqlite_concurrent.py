@@ -141,3 +141,65 @@ class TestConcurrentWrites:
                 )
         finally:
             repo.close()
+
+    def test_concurrent_updates_detect_conflict_instead_of_lost_update(self):
+        """Test concurrent read-modify-write on the same task detects conflict."""
+        from taskdog_core.domain.entities.task import TaskStatus
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        init_repo = SqliteTaskRepository(self.database_url)
+        created = init_repo.create(name="Contended", priority=1)
+        init_repo.close()
+
+        barrier = threading.Barrier(2)
+        successes: list[str] = []
+        conflicts: list[ConflictError] = []
+        unexpected_errors: list[Exception] = []
+        lock = threading.Lock()
+
+        def worker(kind: str) -> None:
+            repo = SqliteTaskRepository(self.database_url)
+            try:
+                task = repo.get_by_id(created.id)
+                assert task is not None
+                barrier.wait(timeout=5)
+                if kind == "start":
+                    task.status = TaskStatus.IN_PROGRESS
+                else:
+                    task.priority = 99
+                repo.save(task)
+                with lock:
+                    successes.append(kind)
+            except ConflictError as e:
+                with lock:
+                    conflicts.append(e)
+            except Exception as e:
+                with lock:
+                    unexpected_errors.append(e)
+            finally:
+                repo.close()
+
+        t1 = threading.Thread(target=worker, args=("start",))
+        t2 = threading.Thread(target=worker, args=("priority",))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        assert unexpected_errors == []
+        assert len(successes) == 1
+        assert len(conflicts) == 1
+
+        check_repo = SqliteTaskRepository(self.database_url)
+        try:
+            final = check_repo.get_by_id(created.id)
+            assert final is not None
+            assert final.version == 2
+            if successes[0] == "start":
+                assert final.status == TaskStatus.IN_PROGRESS
+                assert final.priority == 1
+            else:
+                assert final.priority == 99
+                assert final.status == TaskStatus.PENDING
+        finally:
+            check_repo.close()

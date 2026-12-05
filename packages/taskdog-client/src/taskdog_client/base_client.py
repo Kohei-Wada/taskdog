@@ -13,6 +13,7 @@ import httpx  # type: ignore[import-not-found]
 
 from taskdog_core.domain.exceptions.task_exceptions import (
     AuthenticationError,
+    ConflictError,
     ServerConnectionError,
     ServerError,
     TaskNotFoundException,
@@ -135,6 +136,7 @@ class BaseApiClient:
             TaskNotFoundException: If status is 404
             TaskValidationError: If status is 400 or 422
             AuthenticationError: If status is 401
+            ConflictError: If status is 409
             ServerError: For any other error status
         """
         if response.status_code == 404:
@@ -148,6 +150,8 @@ class BaseApiClient:
                     response, "Authentication failed. Check your API key."
                 )
             )
+        if response.status_code == 409:
+            raise ConflictError(detail=self._error_detail(response, "Task conflict"))
         raise ServerError(
             response.status_code,
             self._error_detail(response, "Server error occurred"),

@@ -1101,3 +1101,71 @@ class TestSqliteTaskRepository:
         # Only task1 should be in result
         assert 1 in allocations
         assert 2 not in allocations
+
+    def test_save_increments_version_on_update(self):
+        """Test save() starts at version 1 and increments on each update."""
+        task = self.repository.create("Versioned Task", priority=1)
+        assert task.version == 1
+
+        task.name = "Updated Once"
+        self.repository.save(task)
+        assert task.version == 2
+
+        retrieved = self.repository.get_by_id(task.id)
+        assert retrieved is not None
+        assert retrieved.version == 2
+
+        retrieved.priority = 5
+        self.repository.save(retrieved)
+        assert retrieved.version == 3
+        assert self.repository.get_by_id(task.id).version == 3
+
+    def test_save_stale_version_raises_conflict_error(self):
+        """Test save() raises ConflictError when saving a stale task snapshot."""
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        created = self.repository.create("Contended Task", priority=1)
+        writer_a = self.repository.get_by_id(created.id)
+        writer_b = self.repository.get_by_id(created.id)
+        assert writer_a is not None and writer_b is not None
+
+        writer_a.status = TaskStatus.IN_PROGRESS
+        self.repository.save(writer_a)
+        assert writer_a.version == 2
+
+        writer_b.priority = 10
+        with pytest.raises(ConflictError):
+            self.repository.save(writer_b)
+
+        # Failed write must not bump in-memory version or overwrite writer_a's change
+        assert writer_b.version == 1
+        persisted = self.repository.get_by_id(created.id)
+        assert persisted is not None
+        assert persisted.status == TaskStatus.IN_PROGRESS
+        assert persisted.priority == 1
+        assert persisted.version == 2
+
+    def test_save_all_conflict_rolls_back_entire_transaction(self):
+        """Test save_all() rolls back all updates if any task has a version conflict."""
+        from taskdog_core.domain.exceptions.task_exceptions import ConflictError
+
+        task1 = self.repository.create("Task 1", priority=1)
+        task2 = self.repository.create("Task 2", priority=1)
+        stale_task2 = self.repository.get_by_id(task2.id)
+        assert stale_task2 is not None
+
+        # Advance task2 to version 2
+        task2.priority = 5
+        self.repository.save(task2)
+
+        task1.priority = 9
+        stale_task2.priority = 8
+        with pytest.raises(ConflictError):
+            self.repository.save_all([task1, stale_task2])
+
+        # Transaction rolled back: task1 remains at version 1 with priority 1
+        assert task1.version == 1
+        persisted_1 = self.repository.get_by_id(task1.id)
+        assert persisted_1 is not None
+        assert persisted_1.priority == 1
+        assert persisted_1.version == 1

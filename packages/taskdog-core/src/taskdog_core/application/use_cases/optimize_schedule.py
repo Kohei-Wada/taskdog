@@ -66,6 +66,10 @@ class OptimizeScheduleUseCase(UseCase[OptimizeScheduleInput, OptimizationOutput]
             NoSchedulableTasksError: If no tasks can be scheduled
             Exception: If optimization fails
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: OptimizeScheduleInput) -> OptimizationOutput:
+        """Read tasks, compute schedule, and persist once."""
         # Create and validate OptimizeParams from input_dto before any strategy work.
         params = OptimizeParams(
             start_date=input_dto.start_date,

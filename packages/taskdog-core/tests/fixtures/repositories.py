@@ -10,6 +10,7 @@ from typing import Any
 from taskdog_core.domain.entities.task import Task, TaskStatus
 from taskdog_core.domain.exceptions.notes_exceptions import NotesTooLargeError
 from taskdog_core.domain.exceptions.tag_exceptions import TagNotFoundException
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 from taskdog_core.domain.repositories.task_repository import TaskRepository
 
 
@@ -38,17 +39,47 @@ class InMemoryTaskRepository(TaskRepository):
         }
 
     def save(self, task: Task) -> None:
-        if task.id is None:
-            task.id = self._next_id
-            self._next_id += 1
-        self._tasks[task.id] = deepcopy(task)
-        # Track tags
-        for tag in task.tags:
-            self._tags.add(tag)
+        self.save_all([task])
 
     def save_all(self, tasks: list[Task]) -> None:
+        if not tasks:
+            return
+
+        # Validate optimistic locking for all tasks before mutating state
+        staged_tasks = deepcopy(self._tasks)
+        next_id = self._next_id
+        inserted_tasks: list[tuple[Task, int]] = []
+        updated_tasks: list[Task] = []
+
         for task in tasks:
-            self.save(task)
+            if task.id is None:
+                assigned_id = next_id
+                next_id += 1
+                stored = deepcopy(task)
+                stored.id = assigned_id
+                staged_tasks[assigned_id] = stored
+                inserted_tasks.append((task, assigned_id))
+            else:
+                existing = staged_tasks.get(task.id)
+                if existing is not None:
+                    if existing.version != task.version:
+                        raise ConflictError(task.id, task.version)
+                    stored = deepcopy(task)
+                    stored.version = task.version + 1
+                    staged_tasks[task.id] = stored
+                    updated_tasks.append(task)
+                elif task.version > 1:
+                    raise ConflictError(task.id, task.version)
+                else:
+                    staged_tasks[task.id] = deepcopy(task)
+
+        self._tasks = staged_tasks
+        self._next_id = next_id
+        for task, assigned_id in inserted_tasks:
+            task.id = assigned_id
+        for task in updated_tasks:
+            task.version += 1
+        self._rebuild_tags()
 
     def delete(self, task_id: int) -> None:
         task = self._tasks.pop(task_id, None)

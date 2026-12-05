@@ -35,6 +35,10 @@ class AddDependencyUseCase(UseCase[AddDependencyInput, TaskOperationOutput]):
             TaskNotFoundException: If task or dependency doesn't exist
             TaskValidationError: If dependency would create a cycle
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: AddDependencyInput) -> TaskOperationOutput:
+        """Read, validate, add dependency, and save once."""
         # Get task and validate dependency exists
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
         # Ensure dependency task exists (raises TaskNotFoundException if not)

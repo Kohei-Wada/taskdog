@@ -36,6 +36,10 @@ class FixActualTimesUseCase(UseCase[FixActualTimesInput, TaskOperationOutput]):
             TaskValidationError: If actual_end < actual_start when both are set
             TaskValidationError: If actual_duration is set but <= 0
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: FixActualTimesInput) -> TaskOperationOutput:
+        """Read, fix timestamps, and save once."""
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
 
         # Apply changes via entity method (validates internally)
