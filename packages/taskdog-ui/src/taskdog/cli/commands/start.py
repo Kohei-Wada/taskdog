@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import click
 
+from taskdog.cli.error_handler import handle_task_errors
+
 if TYPE_CHECKING:
     from taskdog.cli.context import CliContext
 from taskdog_core.shared.constants import StatusVerbs
@@ -16,6 +18,7 @@ from taskdog_core.shared.constants import StatusVerbs
 )
 @click.argument("task_ids", nargs=-1, type=int, required=True)
 @click.pass_context
+@handle_task_errors("starting tasks")
 def start_command(ctx: click.Context, task_ids: tuple[int, ...]) -> None:
     """Start working on tasks (set status to IN_PROGRESS)."""
     ctx_obj: CliContext = ctx.obj
