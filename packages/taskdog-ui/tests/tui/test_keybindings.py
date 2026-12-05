@@ -1,8 +1,11 @@
 """Tests for custom TUI keybinding resolution from cli.toml [keybindings]."""
 
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from textual.widgets import Static
 
 from taskdog.infrastructure.cli_config_manager import CliConfig
 from taskdog.tui.app import TaskdogTUI, resolve_keymap
@@ -92,3 +95,51 @@ class TestKeymapApplied:
             ]
         assert start_keys == ["s"]
         assert any("bogus" in str(call.args[0]) for call in app.notify.call_args_list)
+
+
+def _footer_hints(app: TaskdogTUI) -> str:
+    return app.screen.query_one("#footer-keybindings", Static).content.plain
+
+
+async def _wait_until(pilot: Any, predicate: Callable[[], bool]) -> None:
+    for _ in range(30):
+        await pilot.pause(0.02)
+        if predicate():
+            return
+    assert predicate()
+
+
+class TestFooterKeyHints:
+    """The always-visible footer hint line follows the live keymap."""
+
+    @pytest.mark.asyncio
+    async def test_default_keys(self):
+        app = _make_app({})
+        async with app.run_test() as pilot:
+            await _wait_until(pilot, lambda: _footer_hints(app).startswith(" j/k"))
+            hints = _footer_hints(app)
+        assert hints == " j/k Nav  a Add  s Start  d Done  q Quit  ? Help  ^p Palette"
+
+    @pytest.mark.asyncio
+    async def test_remapped_keys_replace_defaults(self):
+        app = _make_app({"start": "ctrl+s", "show_help": "f1"})
+        async with app.run_test() as pilot:
+            await _wait_until(pilot, lambda: _footer_hints(app).startswith(" j/k"))
+            hints = _footer_hints(app)
+        assert hints == " j/k Nav  a Add  ^s Start  d Done  q Quit  f1 Help  ^p Palette"
+
+    @pytest.mark.asyncio
+    async def test_hints_track_focus_of_search_input(self):
+        app = _make_app({})
+        async with app.run_test() as pilot:
+            # The task table only accepts focus once the initial load is done
+            await _wait_until(pilot, lambda: not app.screen.task_table.loading)
+
+            app.screen.custom_footer.focus_input()
+            # Letter keys type into the search box, so their hints are hidden
+            await _wait_until(pilot, lambda: _footer_hints(app) == " ^p Palette")
+
+            await pilot.press("escape")
+            await _wait_until(pilot, lambda: _footer_hints(app).startswith(" j/k"))
+            hints = _footer_hints(app)
+        assert hints == " j/k Nav  a Add  s Start  d Done  q Quit  ? Help  ^p Palette"
