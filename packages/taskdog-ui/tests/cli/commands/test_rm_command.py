@@ -14,6 +14,7 @@ from taskdog_core.application.dto.bulk_operation_output import (
     BulkOperationOutput,
     BulkTaskResultOutput,
 )
+from taskdog_core.domain.exceptions.task_exceptions import ServerConnectionError
 
 
 class TestRmCommand:
@@ -137,3 +138,20 @@ class TestRmCommand:
         """Test rm without providing task ID."""
         result = self.runner.invoke(rm_command, [], obj=self.cli_context)
         assert result.exit_code != 0
+
+    @pytest.mark.parametrize(
+        ("args", "bulk_method"),
+        [(["1"], "bulk_archive"), (["1", "--hard"], "bulk_delete")],
+    )
+    def test_unreachable_server_is_reported(self, args, bulk_method):
+        """A request that never reaches the server is reported, not raised."""
+        error = ServerConnectionError(
+            "http://127.0.0.1:8000", ConnectionRefusedError("refused")
+        )
+        getattr(self.api_client, bulk_method).side_effect = error
+
+        result = self.runner.invoke(rm_command, args, obj=self.cli_context)
+
+        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit)
+        self.console_writer.validation_error.assert_called_once_with(str(error))

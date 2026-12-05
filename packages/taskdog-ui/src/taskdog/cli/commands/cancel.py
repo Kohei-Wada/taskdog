@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import click
 
+from taskdog.cli.error_handler import handle_task_errors
+
 if TYPE_CHECKING:
     from taskdog.cli.context import CliContext
 from taskdog_core.shared.constants import StatusVerbs
@@ -14,6 +16,7 @@ from taskdog_core.shared.constants import StatusVerbs
 @click.command(name="cancel", help="Mark task(s) as canceled.")
 @click.argument("task_ids", nargs=-1, type=int, required=True)
 @click.pass_context
+@handle_task_errors("canceling tasks")
 def cancel_command(ctx: click.Context, task_ids: tuple[int, ...]) -> None:
     """Mark task(s) as canceled."""
     ctx_obj: CliContext = ctx.obj
