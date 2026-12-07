@@ -41,6 +41,10 @@ class RestoreTaskUseCase(UseCase[SingleTaskInput, TaskOperationOutput]):
             TaskNotFoundException: If task does not exist
             TaskValidationError: If task is not archived
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: SingleTaskInput) -> TaskOperationOutput:
+        """Read, validate, restore, and save once."""
         # Get task
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
 

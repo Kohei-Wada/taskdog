@@ -68,6 +68,9 @@ class TaskModel(Base):
     # Archive flag
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    # Optimistic locking version
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
     # Relationship to tags (many-to-many through task_tags)
     # Phase 6: All tags are stored in normalized schema (tags/task_tags tables).
     tag_models: Mapped[list["TagModel"]] = relationship(  # type: ignore[name-defined]  # noqa: F821
