@@ -51,18 +51,15 @@ class BaseApiClient:
             # sent twice); an unreachable host fails in ~6s instead of 30s.
             transport=httpx.HTTPTransport(retries=2),
         )
-        self.client_id: str | None = None  # Set by WebSocket connection
         self.api_key = api_key
 
     def auth_headers(self) -> dict[str, str]:
         """Build the client/auth headers used on every request.
 
         Returns:
-            Headers including X-Client-ID and X-Api-Key when set.
+            Headers including X-Api-Key when set.
         """
         headers: dict[str, str] = {}
-        if self.client_id:
-            headers["X-Client-ID"] = self.client_id
         if self.api_key:
             headers["X-Api-Key"] = self.api_key
         return headers

@@ -110,7 +110,6 @@ def export_command(
         taskdog export --format markdown -o tasks.md  # Export to Markdown table
         taskdog export --fields id,name,priority    # Export only specific fields
         taskdog export -f id,name,status --format markdown  # Markdown with specific fields
-        taskdog export -a --status archived -o archived.json      # Export all archived tasks
         taskdog export --start-date 2025-10-01 --end-date 2025-10-31  # October tasks
     """
     ctx_obj: CliContext = ctx.obj

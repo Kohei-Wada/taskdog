@@ -31,27 +31,20 @@ class EventHandlerRegistry:
         *,
         notify: NotifyFn,
         reload_tasks: Callable[[], None],
-        set_client_id: Callable[[str], None],
-        get_client_id: Callable[[], str | None],
     ) -> None:
         """Initialize the event handler registry.
 
         Args:
             notify: Show a notification to the user.
             reload_tasks: Trigger the app's debounced task-list reload.
-            set_client_id: Record this client's ID (from the connected event).
-            get_client_id: Read this client's current ID.
         """
         self._notify = notify
         self._reload_tasks = reload_tasks
-        self._set_client_id = set_client_id
-        self._get_client_id = get_client_id
         self._handlers: dict[str, Callable[[dict[str, Any]], None]] = {}
         self._register_handlers()
 
     def _register_handlers(self) -> None:
         """Register all event handlers."""
-        self._handlers["connected"] = self._handle_connected
         self._handlers["task_created"] = self._handle_task_created
         self._handlers["task_updated"] = self._handle_task_updated
         self._handlers["task_deleted"] = self._handle_task_deleted
@@ -70,18 +63,6 @@ class EventHandlerRegistry:
         event_type = message.get("type")
         if isinstance(event_type, str) and (handler := self._handlers.get(event_type)):
             handler(message)
-
-    def _handle_connected(self, message: dict[str, Any]) -> None:
-        """Handle WebSocket connection message.
-
-        Sets the client ID in the API client for message attribution.
-
-        Args:
-            message: Connection message with client_id
-        """
-        client_id = message.get("client_id")
-        if client_id:
-            self._set_client_id(client_id)
 
     def _handle_task_event(
         self,
@@ -173,26 +154,17 @@ class EventHandlerRegistry:
             self._notify(msg, severity="information")
 
     def _get_display_source(self, message: dict[str, Any]) -> str | None:
-        """Get display source (user name or client ID) if different from this client.
+        """Get the name of the user who triggered the event, if known.
 
         Args:
-            message: Message containing source_user_name and/or source_client_id
+            message: Message possibly containing source_user_name
 
         Returns:
-            User name if available, otherwise client ID if different from this client
+            The source user name, or None if absent
         """
-        # Prefer user name over client ID
         source_user_name = message.get("source_user_name")
         if isinstance(source_user_name, str) and source_user_name:
             return source_user_name
-
-        # Fall back to client ID
-        source_client_id = message.get("source_client_id")
-        if (
-            isinstance(source_client_id, str)
-            and source_client_id != self._get_client_id()
-        ):
-            return source_client_id
         return None
 
     def _build_task_message(

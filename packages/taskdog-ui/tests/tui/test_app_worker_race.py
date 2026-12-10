@@ -58,7 +58,6 @@ def _make_task_list_output(
 
 def _make_app(list_tasks_impl: Any) -> TaskdogTUI:
     api_client = MagicMock()
-    api_client.client_id = "test"
     api_client.list_tasks.side_effect = list_tasks_impl
     api_client.check_health.return_value = True
     ws = MagicMock()
