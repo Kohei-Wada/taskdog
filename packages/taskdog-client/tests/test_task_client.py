@@ -89,6 +89,24 @@ class TestTaskClient:
         assert "priority" not in payload
         assert "status" not in payload
 
+    def test_build_update_payload_clear_flags(self):
+        """Test _build_update_payload sends only the clear flags that are set."""
+        payload = self.client._build_update_payload(
+            name=None,
+            priority=None,
+            status=None,
+            planned_start=None,
+            planned_end=None,
+            deadline=None,
+            estimated_duration=None,
+            is_fixed=None,
+            tags=None,
+            clear_deadline=True,
+            clear_estimated_duration=True,
+        )
+
+        assert payload == {"clear_deadline": True, "clear_estimated_duration": True}
+
     @patch("taskdog_client.task_client.convert_to_update_task_output")
     def test_update_task(self, mock_convert):
         """Test update_task makes correct API call."""

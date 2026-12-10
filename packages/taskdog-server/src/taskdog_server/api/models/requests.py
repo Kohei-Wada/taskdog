@@ -59,6 +59,18 @@ class UpdateTaskRequest(BaseModel):
     )
     is_fixed: bool | None = Field(None, description="New fixed status")
     tags: list[str] | None = Field(None, description="New tags list")
+    clear_planned_start: bool = Field(
+        False, description="Clear planned_start (mutually exclusive with it)"
+    )
+    clear_planned_end: bool = Field(
+        False, description="Clear planned_end (mutually exclusive with it)"
+    )
+    clear_deadline: bool = Field(
+        False, description="Clear deadline (mutually exclusive with it)"
+    )
+    clear_estimated_duration: bool = Field(
+        False, description="Clear estimated_duration (mutually exclusive with it)"
+    )
 
     @field_validator("tags")
     @classmethod
@@ -67,6 +79,14 @@ class UpdateTaskRequest(BaseModel):
         if v is not None:
             return _validate_tags(v)
         return v
+
+    @model_validator(mode="after")
+    def validate_clear_flags(self) -> "UpdateTaskRequest":
+        """Reject setting a field and clearing it in the same request."""
+        for field in ("planned_start", "planned_end", "deadline", "estimated_duration"):
+            if getattr(self, field) is not None and getattr(self, f"clear_{field}"):
+                raise ValueError(f"Cannot set {field} and clear_{field} simultaneously")
+        return self
 
 
 class AddDependencyRequest(BaseModel):

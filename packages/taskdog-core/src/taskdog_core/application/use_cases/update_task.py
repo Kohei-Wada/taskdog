@@ -99,6 +99,17 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
                 setattr(task, field_name, value)
                 updated_fields.append(field_name)
 
+        clear_flags = {
+            "planned_start": input_dto.clear_planned_start,
+            "planned_end": input_dto.clear_planned_end,
+            "deadline": input_dto.clear_deadline,
+            "estimated_duration": input_dto.clear_estimated_duration,
+        }
+        for field_name, clear in clear_flags.items():
+            if clear:
+                setattr(task, field_name, None)
+                updated_fields.append(field_name)
+
         # Recalculate daily_allocations when schedule-affecting fields change
         # This handles both clearing old allocations and computing new ones
         schedule_fields_changed = any(

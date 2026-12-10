@@ -272,6 +272,31 @@ class TestTasksRouter:
         assert "name" in data["updated_fields"]
         assert "priority" in data["updated_fields"]
 
+    def test_update_task_clear_deadline(self, client, task_factory):
+        """Test clear_deadline removes the deadline."""
+        task = task_factory.create(
+            name="Due", priority=1, deadline=datetime(2030, 1, 10, 18, 0)
+        )
+
+        response = client.patch(
+            f"/api/v1/tasks/{task.id}", json={"clear_deadline": True}
+        )
+
+        assert response.status_code == 200
+        assert response.json()["deadline"] is None
+        assert "deadline" in response.json()["updated_fields"]
+
+    def test_update_task_rejects_value_and_clear_together(self, client, task_factory):
+        """Test setting a field and clearing it in one request is a 422."""
+        task = task_factory.create(name="Due", priority=1)
+
+        response = client.patch(
+            f"/api/v1/tasks/{task.id}",
+            json={"deadline": "2030-01-10T18:00:00", "clear_deadline": True},
+        )
+
+        assert response.status_code == 422
+
     def test_update_task_validation_error(self, client, task_factory):
         """Test updating task with invalid data returns 400 or 422."""
         # Arrange

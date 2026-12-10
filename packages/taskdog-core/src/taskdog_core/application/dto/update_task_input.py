@@ -21,6 +21,10 @@ class UpdateTaskInput:
         estimated_duration: New estimated duration (optional)
         is_fixed: Whether task is fixed (optional)
         tags: New tags list (optional)
+        clear_planned_start: Clear planned_start (None above means "unchanged")
+        clear_planned_end: Clear planned_end
+        clear_deadline: Clear deadline
+        clear_estimated_duration: Clear estimated_duration
     """
 
     task_id: int
@@ -33,3 +37,7 @@ class UpdateTaskInput:
     estimated_duration: float | None = None
     is_fixed: bool | None = None
     tags: list[str] | None = None
+    clear_planned_start: bool = False
+    clear_planned_end: bool = False
+    clear_deadline: bool = False
+    clear_estimated_duration: bool = False

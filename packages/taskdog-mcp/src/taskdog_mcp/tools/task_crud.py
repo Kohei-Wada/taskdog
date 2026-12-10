@@ -158,6 +158,10 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         is_fixed: bool | None = None,
         planned_start: str | None = None,
         planned_end: str | None = None,
+        clear_deadline: bool = False,
+        clear_estimated_duration: bool = False,
+        clear_planned_start: bool = False,
+        clear_planned_end: bool = False,
     ) -> dict[str, Any]:
         """Update an existing task.
 
@@ -171,6 +175,10 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             is_fixed: New fixed status
             planned_start: New planned start datetime in ISO format (e.g., '2025-12-11T09:00:00')
             planned_end: New planned end datetime in ISO format (e.g., '2025-12-11T17:00:00')
+            clear_deadline: Remove the deadline (omitting deadline keeps it unchanged)
+            clear_estimated_duration: Remove the estimated duration
+            clear_planned_start: Remove the planned start
+            clear_planned_end: Remove the planned end
 
         Returns:
             Updated task data
@@ -189,6 +197,10 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             is_fixed=is_fixed,
             planned_start=planned_start_dt,
             planned_end=planned_end_dt,
+            clear_deadline=clear_deadline,
+            clear_estimated_duration=clear_estimated_duration,
+            clear_planned_start=clear_planned_start,
+            clear_planned_end=clear_planned_end,
         )
         # TaskUpdateOutput has .task (TaskOperationOutput) and .updated_fields
         task = result.task

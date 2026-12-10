@@ -257,6 +257,45 @@ class TestUpdateTaskUseCase:
         assert result.task.estimated_duration == 3.5
         assert "estimated_duration" in result.updated_fields
 
+    def test_execute_clear_flags_clear_fields(self):
+        """Test clear flags set deadline, schedule and duration back to None."""
+        start = datetime(2030, 1, 7, 9, 0)
+        end = datetime(2030, 1, 8, 18, 0)
+        task = self.repository.create(
+            name="Scheduled",
+            priority=1,
+            deadline=datetime(2030, 1, 10, 18, 0),
+            planned_start=start,
+            planned_end=end,
+            estimated_duration=4.0,
+            daily_allocations={start.date(): 2.0, end.date(): 2.0},
+        )
+
+        result = self.use_case.execute(
+            UpdateTaskInput(
+                task_id=task.id,
+                clear_deadline=True,
+                clear_planned_start=True,
+                clear_planned_end=True,
+                clear_estimated_duration=True,
+            )
+        )
+
+        persisted = self.repository.get_by_id(task.id)
+        assert persisted is not None
+        assert persisted.deadline is None
+        assert persisted.planned_start is None
+        assert persisted.planned_end is None
+        assert persisted.estimated_duration is None
+        assert persisted.daily_allocations == {}
+        assert set(result.updated_fields) >= {
+            "deadline",
+            "planned_start",
+            "planned_end",
+            "estimated_duration",
+            "daily_allocations",
+        }
+
     def test_execute_clears_daily_allocations_when_updating_planned_start(self):
         """Test that daily_allocations is cleared when planned_start is updated (issue #171)."""
         # Use dynamic future dates to avoid test failures as time passes

@@ -82,6 +82,10 @@ class TaskClient:
         estimated_duration: float | None,
         is_fixed: bool | None,
         tags: list[str] | None,
+        clear_planned_start: bool = False,
+        clear_planned_end: bool = False,
+        clear_deadline: bool = False,
+        clear_estimated_duration: bool = False,
     ) -> dict[str, Any]:
         """Build update task payload from optional parameters.
 
@@ -95,9 +99,13 @@ class TaskClient:
             estimated_duration: New estimated duration
             is_fixed: New fixed status
             tags: New tags list
+            clear_planned_start: Clear planned_start
+            clear_planned_end: Clear planned_end
+            clear_deadline: Clear deadline
+            clear_estimated_duration: Clear estimated_duration
 
         Returns:
-            Dictionary with non-None fields
+            Dictionary with non-None fields and the clear flags that are set
         """
         payload: dict[str, Any] = {}
         if name is not None:
@@ -118,6 +126,13 @@ class TaskClient:
             payload["is_fixed"] = is_fixed
         if tags is not None:
             payload["tags"] = tags
+        clear_flags = {
+            "clear_planned_start": clear_planned_start,
+            "clear_planned_end": clear_planned_end,
+            "clear_deadline": clear_deadline,
+            "clear_estimated_duration": clear_estimated_duration,
+        }
+        payload.update({flag: True for flag, clear in clear_flags.items() if clear})
         return payload
 
     def update_task(
@@ -132,6 +147,10 @@ class TaskClient:
         estimated_duration: float | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
+        clear_planned_start: bool = False,
+        clear_planned_end: bool = False,
+        clear_deadline: bool = False,
+        clear_estimated_duration: bool = False,
     ) -> TaskUpdateOutput:
         """Update task fields.
 
@@ -146,6 +165,10 @@ class TaskClient:
             estimated_duration: New estimated duration
             is_fixed: New fixed status
             tags: New tags list
+            clear_planned_start: Clear planned_start
+            clear_planned_end: Clear planned_end
+            clear_deadline: Clear deadline
+            clear_estimated_duration: Clear estimated_duration
 
         Returns:
             TaskUpdateOutput with updated task data
@@ -164,6 +187,10 @@ class TaskClient:
             estimated_duration,
             is_fixed,
             tags,
+            clear_planned_start=clear_planned_start,
+            clear_planned_end=clear_planned_end,
+            clear_deadline=clear_deadline,
+            clear_estimated_duration=clear_estimated_duration,
         )
 
         data = self._base._request_json(

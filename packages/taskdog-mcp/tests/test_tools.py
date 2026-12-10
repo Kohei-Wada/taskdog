@@ -364,6 +364,31 @@ class TestTaskCrudTools:
         with pytest.raises(ValueError, match="Invalid datetime format"):
             create_task_fn(name="Test Task", deadline=invalid_datetime)
 
+    def test_update_task_passes_clear_flags(self) -> None:
+        """Test update_task forwards clear flags to the client."""
+        from mcp.server import MCPServer
+        from taskdog_mcp.tools import task_crud
+
+        from taskdog_core.application.dto.update_task_output import TaskUpdateOutput
+
+        client = create_mock_client()
+        client.update_task.return_value = TaskUpdateOutput(
+            task=create_mock_task_operation_output(),
+            updated_fields=["deadline", "planned_start"],
+        )
+
+        mcp = MCPServer("test")
+        task_crud.register_tools(mcp, client)
+
+        update_task_fn = mcp._tool_manager._tools["update_task"].fn
+        update_task_fn(task_id=1, clear_deadline=True, clear_planned_start=True)
+
+        call_kwargs = client.update_task.call_args.kwargs
+        assert call_kwargs["clear_deadline"] is True
+        assert call_kwargs["clear_planned_start"] is True
+        assert call_kwargs["clear_planned_end"] is False
+        assert call_kwargs["clear_estimated_duration"] is False
+
     @pytest.mark.parametrize(
         "invalid_datetime",
         [

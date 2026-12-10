@@ -127,6 +127,10 @@ class TaskCrudController(BaseTaskController):
         estimated_duration: float | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
+        clear_planned_start: bool = False,
+        clear_planned_end: bool = False,
+        clear_deadline: bool = False,
+        clear_estimated_duration: bool = False,
     ) -> TaskUpdateOutput:
         """Update task fields.
 
@@ -141,6 +145,10 @@ class TaskCrudController(BaseTaskController):
             estimated_duration: New estimated duration in hours (optional)
             is_fixed: Whether task schedule is fixed (optional)
             tags: New tags list (optional)
+            clear_planned_start: Clear planned_start
+            clear_planned_end: Clear planned_end
+            clear_deadline: Clear deadline
+            clear_estimated_duration: Clear estimated_duration
 
         Returns:
             TaskUpdateOutput containing updated task info and list of updated field names
@@ -165,6 +173,10 @@ class TaskCrudController(BaseTaskController):
             estimated_duration=estimated_duration,
             is_fixed=is_fixed,
             tags=tags,
+            clear_planned_start=clear_planned_start,
+            clear_planned_end=clear_planned_end,
+            clear_deadline=clear_deadline,
+            clear_estimated_duration=clear_estimated_duration,
         )
         result = use_case.execute(request)
 

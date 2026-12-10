@@ -168,6 +168,10 @@ class TaskdogApiClient:
         estimated_duration: float | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
+        clear_planned_start: bool = False,
+        clear_planned_end: bool = False,
+        clear_deadline: bool = False,
+        clear_estimated_duration: bool = False,
     ) -> TaskUpdateOutput:
         """Update task fields."""
         return self._tasks.update_task(
@@ -181,6 +185,10 @@ class TaskdogApiClient:
             estimated_duration,
             is_fixed,
             tags,
+            clear_planned_start=clear_planned_start,
+            clear_planned_end=clear_planned_end,
+            clear_deadline=clear_deadline,
+            clear_estimated_duration=clear_estimated_duration,
         )
 
     def archive_task(self, task_id: int) -> TaskOperationOutput:
