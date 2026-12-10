@@ -1,5 +1,9 @@
 """Shared validators for Pydantic request models."""
 
+from taskdog_core.application.services.optimization.strategy_factory import (
+    StrategyFactory,
+)
+from taskdog_core.application.sorters.task_sorter import SORT_KEYS
 from taskdog_core.shared.constants import MAX_TAG_LENGTH, MAX_TAGS_PER_TASK
 
 # Request size bounds against oversized payloads; far above real usage.
@@ -32,3 +36,30 @@ def validate_tags(tags: list[str]) -> list[str]:
     if len(tags) != len(set(tags)):
         raise ValueError("Tags must be unique")
     return tags
+
+
+def validate_sort_key(sort: str) -> str:
+    """Validate a task sort key.
+
+    Raises:
+        ValueError: If the key is not one the task sorter supports
+    """
+    if sort not in SORT_KEYS:
+        raise ValueError(
+            f"Invalid sort key '{sort}'. Valid keys: {', '.join(SORT_KEYS)}"
+        )
+    return sort
+
+
+def validate_algorithm(algorithm: str) -> str:
+    """Validate an optimization algorithm name.
+
+    Raises:
+        ValueError: If no strategy is registered under that name
+    """
+    available = [name for name, _, _ in StrategyFactory.get_algorithm_metadata()]
+    if algorithm not in available:
+        raise ValueError(
+            f"Unknown algorithm '{algorithm}'. Valid algorithms: {', '.join(available)}"
+        )
+    return algorithm
