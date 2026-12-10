@@ -570,6 +570,32 @@ class TestSqliteTaskRepository:
         # The day after the deadline is still excluded.
         assert len(self.repository.get_filtered(end_date=date(2025, 2, 27))) == 0
 
+    def test_date_filter_matches_task_spanning_whole_range(self):
+        """A planned period that covers the whole range overlaps it."""
+        spanning = Task(
+            id=1,
+            name="Spanning",
+            priority=1,
+            planned_start=datetime(2027, 1, 1, 9, 0),
+            planned_end=datetime(2027, 1, 31, 18, 0),
+        )
+        outside = Task(
+            id=2,
+            name="Outside",
+            priority=1,
+            planned_start=datetime(2027, 2, 1, 9, 0),
+            planned_end=datetime(2027, 2, 5, 18, 0),
+        )
+        self.repository.save_all([spanning, outside])
+
+        start, end = date(2027, 1, 10), date(2027, 1, 16)
+        names = [
+            t.name for t in self.repository.get_filtered(start_date=start, end_date=end)
+        ]
+
+        assert names == ["Spanning"]
+        assert self.repository.count_tasks(start_date=start, end_date=end) == 1
+
     def test_count_tasks_with_combined_filters(self):
         """Test count_tasks() with multiple filters combined."""
         # Create diverse test data

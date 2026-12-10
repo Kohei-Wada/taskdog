@@ -98,6 +98,24 @@ class TestTaskRepositoryDefaultGetFiltered:
         ]
         assert names == ["active"]
 
+    def test_date_range_matches_task_spanning_whole_range(self) -> None:
+        spanning = Task(
+            name="spanning",
+            id=1,
+            planned_start=datetime(2027, 1, 1, 9, 0),
+            planned_end=datetime(2027, 1, 31, 18, 0),
+        )
+        repository = MinimalTaskRepository([spanning])
+
+        names = [
+            t.name
+            for t in repository.get_filtered(
+                start_date=date(2027, 1, 10), end_date=date(2027, 1, 16)
+            )
+        ]
+
+        assert names == ["spanning"]
+
     def test_no_filters_returns_all_tasks(
         self, repository: MinimalTaskRepository
     ) -> None:
