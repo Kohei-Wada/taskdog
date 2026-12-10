@@ -391,7 +391,7 @@ def _validate_api_key(
 
     # Constant-time comparison to prevent timing attacks
     for entry in server_config.auth.api_keys:
-        if secrets.compare_digest(entry.key, api_key):
+        if secrets.compare_digest(entry.key.encode(), api_key.encode()):
             return entry.name
 
     raise ValueError("Invalid API key")
