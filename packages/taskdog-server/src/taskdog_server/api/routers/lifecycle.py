@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from taskdog_server.api.audit_helpers import (
+    audit_failures,
     capture_old_task,
     log_task_operation,
     serialize_audit_value,
@@ -47,7 +48,11 @@ def _create_lifecycle_endpoint(op: LifecycleOperation) -> None:
         op: Operation configuration
     """
 
-    @router.post(f"/{{task_id}}/{op.name}", response_model=TaskOperationResponse)
+    @router.post(
+        f"/{{task_id}}/{op.name}",
+        response_model=TaskOperationResponse,
+        dependencies=[audit_failures(f"{op.name}_task")],
+    )
     def endpoint(
         task_id: int,
         controller: LifecycleControllerDep,
@@ -77,7 +82,11 @@ for _op in OPERATIONS:
     _create_lifecycle_endpoint(_op)
 
 
-@router.post("/{task_id}/fix-actual", response_model=TaskOperationResponse)
+@router.post(
+    "/{task_id}/fix-actual",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("fix_actual_times")],
+)
 def fix_actual_times(
     task_id: int,
     request: FixActualTimesRequest,

@@ -403,6 +403,13 @@ class TestTasksRouter:
         assert len(data["tasks"]) == 1
         assert data["tasks"][0]["name"] == "Early Task"
 
+    def test_list_tasks_rejects_unknown_sort_key(self, client):
+        """Test an unknown sort key is a 422 listing the valid keys, not a 500."""
+        response = client.get("/api/v1/tasks?sort=bogus")
+
+        assert response.status_code == 422
+        assert "priority" in response.text
+
     def test_list_tasks_with_reverse_sort(self, client, task_factory):
         """Test reverse sorting."""
         # Arrange

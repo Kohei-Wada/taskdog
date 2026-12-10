@@ -3,9 +3,11 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from pydantic import AfterValidator
 
 from taskdog_core.application.dto.query_inputs import ListTasksInput
 from taskdog_server.api.audit_helpers import (
+    audit_failures,
     capture_old_task,
     diff_task_fields,
     log_task_operation,
@@ -27,13 +29,16 @@ from taskdog_server.api.models.responses import (
     UpdateTaskResponse,
 )
 from taskdog_server.api.utils import parse_iso_date
-from taskdog_server.api.validators import MAX_TAG_FILTERS
+from taskdog_server.api.validators import MAX_TAG_FILTERS, validate_sort_key
 
 router = APIRouter()
 
 
 @router.post(
-    "", response_model=TaskOperationResponse, status_code=status.HTTP_201_CREATED
+    "",
+    response_model=TaskOperationResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[audit_failures("create_task")],
 )
 def create_task(
     request: CreateTaskRequest,
@@ -103,7 +108,9 @@ def list_tasks(
     ] = None,
     start_date: Annotated[str | None, Query(description="Filter by start date")] = None,
     end_date: Annotated[str | None, Query(description="Filter by end date")] = None,
-    sort: Annotated[str, Query(description="Sort field")] = "id",
+    sort: Annotated[
+        str, Query(description="Sort field"), AfterValidator(validate_sort_key)
+    ] = "id",
     reverse: Annotated[bool, Query(description="Reverse sort order")] = False,
     include_gantt: Annotated[
         bool, Query(description="Include Gantt chart data in response")
@@ -233,7 +240,11 @@ def get_task(
     return TaskDetailResponse.from_dto(result)
 
 
-@router.patch("/{task_id}", response_model=UpdateTaskResponse)
+@router.patch(
+    "/{task_id}",
+    response_model=UpdateTaskResponse,
+    dependencies=[audit_failures("update_task")],
+)
 def update_task(
     task_id: int,
     request: UpdateTaskRequest,
@@ -299,7 +310,11 @@ def update_task(
     return UpdateTaskResponse.from_dto(result)
 
 
-@router.post("/{task_id}/archive", response_model=TaskOperationResponse)
+@router.post(
+    "/{task_id}/archive",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("archive_task")],
+)
 def archive_task(
     task_id: int,
     controller: CrudControllerDep,
@@ -339,7 +354,11 @@ def archive_task(
     return TaskOperationResponse.from_dto(result)
 
 
-@router.post("/{task_id}/restore", response_model=TaskOperationResponse)
+@router.post(
+    "/{task_id}/restore",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("restore_task")],
+)
 def restore_task(
     task_id: int,
     controller: CrudControllerDep,
@@ -379,7 +398,11 @@ def restore_task(
     return TaskOperationResponse.from_dto(result)
 
 
-@router.delete("/{task_id}", response_model=TaskOperationResponse)
+@router.delete(
+    "/{task_id}",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("delete_task")],
+)
 def delete_task(
     task_id: int,
     controller: CrudControllerDep,

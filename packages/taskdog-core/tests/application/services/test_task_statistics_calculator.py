@@ -187,6 +187,27 @@ class TestTaskStatisticsCalculator:
         assert result.priority_stats.low_priority_count == 1
         assert result.priority_stats.high_priority_completion_rate == 0.5
 
+    def test_canceled_tasks_are_not_counted_as_completed(self):
+        """Canceled tasks meet no deadline and add no completions."""
+        now = datetime.now()
+        canceled = Task(
+            name="Canceled",
+            id=1,
+            priority=1,
+            status=TaskStatus.CANCELED,
+            deadline=now + timedelta(days=3),
+            actual_end=now - timedelta(days=1),
+        )
+
+        result = self.calculator.calculate_all([canceled])
+
+        assert result.deadline_stats is None
+        assert result.activity_stats is None
+        assert result.trend_stats.last_7_days_completed == 0
+        assert result.trend_stats.last_30_days_completed == 0
+        assert result.trend_stats.weekly_completion_trend == {}
+        assert result.trend_stats.monthly_completion_trend == {}
+
     def test_calculate_trends(self):
         """Test trend statistics."""
         now = datetime.now()

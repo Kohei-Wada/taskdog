@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from fastapi import APIRouter
 
 from taskdog_core.application.dto.bulk_operation_output import BulkOperationOutput
+from taskdog_core.controllers.audit_log_controller import AuditLogController
 from taskdog_server.api.dependencies import (
     AuditLogControllerDep,
     AuthenticatedClientDep,
@@ -88,6 +89,26 @@ def _broadcast(
     )
 
 
+def _log_failures(
+    audit_controller: AuditLogController,
+    operation: str,
+    output: BulkOperationOutput,
+    client_name: str | None,
+) -> None:
+    """Write a failed audit entry for each task the bulk operation could not process."""
+    for r in output.results:
+        if not r.success:
+            audit_controller.log_operation(
+                operation=operation,
+                resource_type="task",
+                resource_id=r.task_id,
+                resource_name=r.task_name,
+                client_name=client_name,
+                success=False,
+                error_message=r.error,
+            )
+
+
 def _create_bulk_lifecycle_endpoint(op: BulkLifecycleOperation) -> None:
     """Create and register a bulk lifecycle endpoint."""
 
@@ -105,6 +126,7 @@ def _create_bulk_lifecycle_endpoint(op: BulkLifecycleOperation) -> None:
     ) -> BulkOperationResponse:
         output = bulk_service.bulk_lifecycle(request.task_ids, op.name)
 
+        _log_failures(audit_controller, f"{op.name}_task", output, client_name)
         for r in output.results:
             if r.success and r.task is not None:
                 audit_controller.log_operation(
@@ -140,6 +162,7 @@ def _create_bulk_crud_endpoint(op: BulkCrudOperation) -> None:
         method = getattr(bulk_service, f"bulk_{op.name}")
         output: BulkOperationOutput = method(request.task_ids)
 
+        _log_failures(audit_controller, op.audit_operation, output, client_name)
         for r in output.results:
             if r.success:
                 resource_name = r.task.name if r.task else r.task_name
