@@ -251,6 +251,57 @@ class TestTasksRouter:
         if method != "DELETE":  # DELETE returns 204 with no content
             assert "detail" in response.json()
 
+    @pytest.mark.parametrize(
+        "field", ["deadline", "planned_start", "planned_end", "estimated_duration"]
+    )
+    def test_update_task_explicit_null_clears_field(self, client, task_factory, field):
+        """Test an explicit null clears a clearable field."""
+        task = task_factory.create(
+            name="Scheduled",
+            priority=1,
+            deadline=datetime(2030, 1, 10, 18, 0),
+            planned_start=datetime(2030, 1, 7, 9, 0),
+            planned_end=datetime(2030, 1, 8, 18, 0),
+            estimated_duration=4.0,
+        )
+
+        response = client.patch(f"/api/v1/tasks/{task.id}", json={field: None})
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data[field] is None
+        assert field in data["updated_fields"]
+
+    def test_update_task_absent_field_is_unchanged(self, client, task_factory):
+        """Test a field missing from the body keeps its value."""
+        task = task_factory.create(
+            name="Due",
+            priority=1,
+            deadline=datetime(2030, 1, 10, 18, 0),
+            estimated_duration=2.0,
+        )
+
+        response = client.patch(f"/api/v1/tasks/{task.id}", json={"name": "Renamed"})
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["deadline"] is not None
+        assert data["estimated_duration"] == 2.0
+        assert data["updated_fields"] == ["name"]
+
+    @pytest.mark.parametrize(
+        "field", ["name", "priority", "status", "is_fixed", "tags"]
+    )
+    def test_update_task_explicit_null_on_non_nullable_field_is_422(
+        self, client, task_factory, field
+    ):
+        """Test an explicit null on a field that cannot be cleared is rejected."""
+        task = task_factory.create(name="Task", priority=1)
+
+        response = client.patch(f"/api/v1/tasks/{task.id}", json={field: None})
+
+        assert response.status_code == 422
+
     def test_update_task_success(self, client, task_factory):
         """Test updating task fields."""
         # Arrange
@@ -271,31 +322,6 @@ class TestTasksRouter:
         assert "updated_fields" in data
         assert "name" in data["updated_fields"]
         assert "priority" in data["updated_fields"]
-
-    def test_update_task_clear_deadline(self, client, task_factory):
-        """Test clear_deadline removes the deadline."""
-        task = task_factory.create(
-            name="Due", priority=1, deadline=datetime(2030, 1, 10, 18, 0)
-        )
-
-        response = client.patch(
-            f"/api/v1/tasks/{task.id}", json={"clear_deadline": True}
-        )
-
-        assert response.status_code == 200
-        assert response.json()["deadline"] is None
-        assert "deadline" in response.json()["updated_fields"]
-
-    def test_update_task_rejects_value_and_clear_together(self, client, task_factory):
-        """Test setting a field and clearing it in one request is a 422."""
-        task = task_factory.create(name="Due", priority=1)
-
-        response = client.patch(
-            f"/api/v1/tasks/{task.id}",
-            json={"deadline": "2030-01-10T18:00:00", "clear_deadline": True},
-        )
-
-        assert response.status_code == 422
 
     def test_update_task_validation_error(self, client, task_factory):
         """Test updating task with invalid data returns 400 or 422."""

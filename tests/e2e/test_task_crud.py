@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from taskdog_client import CLEAR
 from taskdog_client.taskdog_api_client import TaskdogApiClient
 
 
@@ -29,8 +30,22 @@ def test_update_can_clear_optional_fields(client: TaskdogApiClient) -> None:
         estimated_duration=2.0,
     )
 
-    client.update_task(created.id, clear_deadline=True, clear_estimated_duration=True)
+    client.update_task(created.id, deadline=CLEAR, estimated_duration=CLEAR)
 
     fetched = client.get_task_by_id(created.id).task
     assert fetched.deadline is None
     assert fetched.estimated_duration is None
+
+
+def test_update_with_none_keeps_optional_fields(client: TaskdogApiClient) -> None:
+    created = client.create_task(
+        name="dated",
+        deadline=datetime(2030, 1, 10, 18, 0),
+        estimated_duration=2.0,
+    )
+
+    client.update_task(created.id, name="renamed", deadline=None)
+
+    fetched = client.get_task_by_id(created.id).task
+    assert fetched.deadline == datetime(2030, 1, 10, 18, 0)
+    assert fetched.estimated_duration == 2.0

@@ -1,9 +1,11 @@
 """Pydantic request models for FastAPI endpoints."""
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from taskdog_core.application.dto.update_task_input import CLEAR, ClearableField
 from taskdog_core.domain.entities.task import TaskStatus
 from taskdog_core.shared.constants import MAX_TASK_NAME_LENGTH
 from taskdog_server.api.validators import (
@@ -44,7 +46,9 @@ class CreateTaskRequest(BaseModel):
 class UpdateTaskRequest(BaseModel):
     """Request model for updating a task.
 
-    All fields are optional. Only provided fields will be updated.
+    A field left out of the body stays unchanged. planned_start, planned_end,
+    deadline and estimated_duration are cleared by an explicit null; the other
+    fields reject null.
     """
 
     name: str | None = Field(
@@ -52,26 +56,18 @@ class UpdateTaskRequest(BaseModel):
     )
     priority: int | None = Field(None, gt=0, description="New priority")
     status: TaskStatus | None = Field(None, description="New status")
-    planned_start: datetime | None = Field(None, description="New planned start")
-    planned_end: datetime | None = Field(None, description="New planned end")
-    deadline: datetime | None = Field(None, description="New deadline")
+    planned_start: datetime | None = Field(
+        None, description="New planned start (null to clear)"
+    )
+    planned_end: datetime | None = Field(
+        None, description="New planned end (null to clear)"
+    )
+    deadline: datetime | None = Field(None, description="New deadline (null to clear)")
     estimated_duration: float | None = Field(
-        None, gt=0, description="New estimated duration"
+        None, gt=0, description="New estimated duration (null to clear)"
     )
     is_fixed: bool | None = Field(None, description="New fixed status")
     tags: list[str] | None = Field(None, description="New tags list")
-    clear_planned_start: bool = Field(
-        False, description="Clear planned_start (mutually exclusive with it)"
-    )
-    clear_planned_end: bool = Field(
-        False, description="Clear planned_end (mutually exclusive with it)"
-    )
-    clear_deadline: bool = Field(
-        False, description="Clear deadline (mutually exclusive with it)"
-    )
-    clear_estimated_duration: bool = Field(
-        False, description="Clear estimated_duration (mutually exclusive with it)"
-    )
 
     @field_validator("tags")
     @classmethod
@@ -82,12 +78,23 @@ class UpdateTaskRequest(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def validate_clear_flags(self) -> "UpdateTaskRequest":
-        """Reject setting a field and clearing it in the same request."""
-        for field in ("planned_start", "planned_end", "deadline", "estimated_duration"):
-            if getattr(self, field) is not None and getattr(self, f"clear_{field}"):
-                raise ValueError(f"Cannot set {field} and clear_{field} simultaneously")
+    def reject_null_on_non_nullable_fields(self) -> "UpdateTaskRequest":
+        """Reject an explicit null on a field that cannot be cleared."""
+        nulls = [
+            field
+            for field in ("name", "priority", "status", "is_fixed", "tags")
+            if field in self.model_fields_set and getattr(self, field) is None
+        ]
+        if nulls:
+            raise ValueError(f"{', '.join(nulls)} cannot be null")
         return self
+
+    def value_or_clear(self, field: ClearableField) -> Any:
+        """Return the field's value, or CLEAR if the body set it to null."""
+        value = getattr(self, field)
+        if value is None and field in self.model_fields_set:
+            return CLEAR
+        return value
 
 
 class AddDependencyRequest(BaseModel):

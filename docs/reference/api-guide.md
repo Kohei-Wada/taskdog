@@ -237,6 +237,8 @@ Update task fields
 }
 ```
 
+Fields left out of the body stay unchanged. Send `null` to clear `deadline`, `planned_start`, `planned_end` or `estimated_duration`; `null` on any other field is a 422.
+
 **Response:** Updated task object
 
 #### DELETE /api/v1/tasks/{task_id}

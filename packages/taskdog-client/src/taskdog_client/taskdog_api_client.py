@@ -34,6 +34,7 @@ from taskdog_core.application.dto.tag_statistics_output import TagStatisticsOutp
 from taskdog_core.application.dto.task_detail_output import TaskDetailOutput
 from taskdog_core.application.dto.task_list_output import TaskListOutput
 from taskdog_core.application.dto.task_operation_output import TaskOperationOutput
+from taskdog_core.application.dto.update_task_input import Clear
 from taskdog_core.application.dto.update_task_output import TaskUpdateOutput
 from taskdog_core.domain.exceptions.task_exceptions import ServerConnectionError
 
@@ -145,18 +146,18 @@ class TaskdogApiClient:
         name: str | None = None,
         priority: int | None = None,
         status: str | None = None,
-        planned_start: datetime | None = None,
-        planned_end: datetime | None = None,
-        deadline: datetime | None = None,
-        estimated_duration: float | None = None,
+        planned_start: datetime | Clear | None = None,
+        planned_end: datetime | Clear | None = None,
+        deadline: datetime | Clear | None = None,
+        estimated_duration: float | Clear | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
-        clear_planned_start: bool = False,
-        clear_planned_end: bool = False,
-        clear_deadline: bool = False,
-        clear_estimated_duration: bool = False,
     ) -> TaskUpdateOutput:
-        """Update task fields."""
+        """Update task fields.
+
+        None leaves a field unchanged; CLEAR removes the value of planned_start,
+        planned_end, deadline or estimated_duration.
+        """
         return self._tasks.update_task(
             task_id,
             name,
@@ -168,10 +169,6 @@ class TaskdogApiClient:
             estimated_duration,
             is_fixed,
             tags,
-            clear_planned_start=clear_planned_start,
-            clear_planned_end=clear_planned_end,
-            clear_deadline=clear_deadline,
-            clear_estimated_duration=clear_estimated_duration,
         )
 
     def archive_task(self, task_id: int) -> TaskOperationOutput:

@@ -4,6 +4,7 @@ from datetime import datetime
 from unittest.mock import Mock, patch
 
 import pytest
+from taskdog_client import CLEAR
 from taskdog_client.task_client import TaskClient
 
 
@@ -89,23 +90,26 @@ class TestTaskClient:
         assert "priority" not in payload
         assert "status" not in payload
 
-    def test_build_update_payload_clear_flags(self):
-        """Test _build_update_payload sends only the clear flags that are set."""
+    def test_build_update_payload_clear_sends_null(self):
+        """Test CLEAR is sent as an explicit null and None is left out."""
         payload = self.client._build_update_payload(
             name=None,
             priority=None,
             status=None,
-            planned_start=None,
-            planned_end=None,
-            deadline=None,
-            estimated_duration=None,
+            planned_start=CLEAR,
+            planned_end=CLEAR,
+            deadline=CLEAR,
+            estimated_duration=CLEAR,
             is_fixed=None,
             tags=None,
-            clear_deadline=True,
-            clear_estimated_duration=True,
         )
 
-        assert payload == {"clear_deadline": True, "clear_estimated_duration": True}
+        assert payload == {
+            "planned_start": None,
+            "planned_end": None,
+            "deadline": None,
+            "estimated_duration": None,
+        }
 
     @patch("taskdog_client.task_client.convert_to_update_task_output")
     def test_update_task(self, mock_convert):

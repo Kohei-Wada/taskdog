@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from taskdog_core.application.dto.update_task_input import UpdateTaskInput
+from taskdog_core.application.dto.update_task_input import CLEAR, UpdateTaskInput
 from taskdog_core.application.use_cases.update_task import UpdateTaskUseCase
 from taskdog_core.domain.entities.task import TaskStatus
 from taskdog_core.domain.exceptions.task_exceptions import (
@@ -260,11 +260,10 @@ class TestUpdateTaskUseCase:
         assert result.task.estimated_duration == 3.5
         assert "estimated_duration" in result.updated_fields
 
-    def test_execute_clear_flags_clear_fields(self):
-        """Test clear flags set deadline, schedule and duration back to None."""
+    def _create_scheduled_task(self):
         start = datetime(2030, 1, 7, 9, 0)
         end = datetime(2030, 1, 8, 18, 0)
-        task = self.repository.create(
+        return self.repository.create(
             name="Scheduled",
             priority=1,
             deadline=datetime(2030, 1, 10, 18, 0),
@@ -274,13 +273,17 @@ class TestUpdateTaskUseCase:
             daily_allocations={start.date(): 2.0, end.date(): 2.0},
         )
 
+    def test_execute_clear_sets_fields_to_none(self):
+        """Test CLEAR sets deadline, schedule and duration back to None."""
+        task = self._create_scheduled_task()
+
         result = self.use_case.execute(
             UpdateTaskInput(
                 task_id=task.id,
-                clear_deadline=True,
-                clear_planned_start=True,
-                clear_planned_end=True,
-                clear_estimated_duration=True,
+                deadline=CLEAR,
+                planned_start=CLEAR,
+                planned_end=CLEAR,
+                estimated_duration=CLEAR,
             )
         )
 
@@ -298,6 +301,41 @@ class TestUpdateTaskUseCase:
             "estimated_duration",
             "daily_allocations",
         }
+
+    def test_execute_none_leaves_clearable_fields_unchanged(self):
+        """Test None still means "unchanged" for the clearable fields."""
+        task = self._create_scheduled_task()
+
+        result = self.use_case.execute(
+            UpdateTaskInput(
+                task_id=task.id,
+                name="Renamed",
+                deadline=None,
+                planned_start=None,
+                planned_end=None,
+                estimated_duration=None,
+            )
+        )
+
+        persisted = self.repository.get_by_id(task.id)
+        assert persisted is not None
+        assert persisted.deadline == task.deadline
+        assert persisted.planned_start == task.planned_start
+        assert persisted.planned_end == task.planned_end
+        assert persisted.estimated_duration == task.estimated_duration
+        assert result.updated_fields == ["name"]
+
+    def test_execute_clear_planned_start_keeps_end_and_skips_period_check(self):
+        """Test clearing planned_start alone keeps planned_end."""
+        task = self._create_scheduled_task()
+
+        self.use_case.execute(UpdateTaskInput(task_id=task.id, planned_start=CLEAR))
+
+        persisted = self.repository.get_by_id(task.id)
+        assert persisted is not None
+        assert persisted.planned_start is None
+        assert persisted.planned_end == task.planned_end
+        assert persisted.daily_allocations == {}
 
     def test_execute_clears_daily_allocations_when_updating_planned_start(self):
         """Test that daily_allocations is cleared when planned_start is updated (issue #171)."""

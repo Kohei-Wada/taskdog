@@ -15,11 +15,14 @@ from taskdog_client.relationship_client import RelationshipClient
 from taskdog_client.task_client import TaskClient
 from taskdog_client.taskdog_api_client import TaskdogApiClient
 from taskdog_client.websocket import ConnectionState, WebSocketClient
+from taskdog_core.application.dto.update_task_input import CLEAR, Clear
 
 __all__ = [
+    "CLEAR",
     "AnalyticsClient",
     "AuditClient",
     "BaseApiClient",
+    "Clear",
     "ConnectionState",
     "LifecycleClient",
     "NotesClient",

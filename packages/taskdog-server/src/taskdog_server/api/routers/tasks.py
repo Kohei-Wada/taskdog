@@ -280,16 +280,12 @@ def update_task(
         name=request.name,
         priority=request.priority,
         status=request.status,
-        planned_start=request.planned_start,
-        planned_end=request.planned_end,
-        deadline=request.deadline,
-        estimated_duration=request.estimated_duration,
+        planned_start=request.value_or_clear("planned_start"),
+        planned_end=request.value_or_clear("planned_end"),
+        deadline=request.value_or_clear("deadline"),
+        estimated_duration=request.value_or_clear("estimated_duration"),
         is_fixed=request.is_fixed,
         tags=request.tags,
-        clear_planned_start=request.clear_planned_start,
-        clear_planned_end=request.clear_planned_end,
-        clear_deadline=request.clear_deadline,
-        clear_estimated_duration=request.clear_estimated_duration,
     )
 
     # Broadcast WebSocket event in background
