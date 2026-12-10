@@ -452,6 +452,28 @@ class TestOptimizeScheduleUseCase:
             assert task is not None
             assert task.planned_start is None
 
+    def test_optimize_duplicate_task_ids_schedules_task_once(self):
+        """A task ID repeated in task_ids is scheduled only once."""
+        created = self.create_use_case.execute(
+            CreateTaskInput(name="Task 1", priority=100, estimated_duration=8.0)
+        )
+
+        result = self.optimize_use_case.execute(
+            OptimizeScheduleInput(
+                start_date=datetime(2027, 1, 4, 9, 0, 0),  # Monday
+                max_hours_per_day=8.0,
+                force_override=True,
+                algorithm_name="greedy",
+                task_ids=[created.id, created.id],
+            )
+        )
+
+        assert [t.id for t in result.successful_tasks] == [created.id]
+        assert result.daily_allocations == {date(2027, 1, 4): 8.0}
+        task = self.repository.get_by_id(created.id)
+        assert task is not None
+        assert task.daily_allocations == {date(2027, 1, 4): 8.0}
+
     def test_optimize_nonexistent_task_id(self):
         """Test that optimizing a nonexistent task ID raises TaskNotFoundException."""
         # Create one task
