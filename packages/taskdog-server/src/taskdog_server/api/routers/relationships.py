@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from taskdog_server.api.audit_helpers import log_task_operation
+from taskdog_server.api.audit_helpers import audit_failures, log_task_operation
 from taskdog_server.api.dependencies import (
     AuditLogControllerDep,
     AuthenticatedClientDep,
@@ -18,7 +18,11 @@ from taskdog_server.api.models.responses import TaskOperationResponse
 router = APIRouter()
 
 
-@router.post("/{task_id}/dependencies", response_model=TaskOperationResponse)
+@router.post(
+    "/{task_id}/dependencies",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("add_dependency")],
+)
 def add_dependency(
     task_id: int,
     request: AddDependencyRequest,
@@ -60,7 +64,9 @@ def add_dependency(
 
 
 @router.delete(
-    "/{task_id}/dependencies/{depends_on_id}", response_model=TaskOperationResponse
+    "/{task_id}/dependencies/{depends_on_id}",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("remove_dependency")],
 )
 def remove_dependency(
     task_id: int,
@@ -102,7 +108,11 @@ def remove_dependency(
     return TaskOperationResponse.from_dto(result)
 
 
-@router.put("/{task_id}/tags", response_model=TaskOperationResponse)
+@router.put(
+    "/{task_id}/tags",
+    response_model=TaskOperationResponse,
+    dependencies=[audit_failures("set_tags")],
+)
 def set_task_tags(
     task_id: int,
     request: SetTaskTagsRequest,

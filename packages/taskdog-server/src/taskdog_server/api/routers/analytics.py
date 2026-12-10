@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from fastapi import APIRouter, Query
 
 from taskdog_core.application.dto.query_inputs import ListTasksInput
+from taskdog_server.api.audit_helpers import audit_failures
 
 if TYPE_CHECKING:
     from taskdog_core.application.dto.task_dto import TaskSummaryDto
@@ -299,7 +300,11 @@ def get_gantt_chart(
     return TaskListResponse.from_dto(result)
 
 
-@router.post("/optimize", response_model=OptimizationResponse)
+@router.post(
+    "/optimize",
+    response_model=OptimizationResponse,
+    dependencies=[audit_failures("optimize_schedule", resource_type="schedule")],
+)
 def optimize_schedule(
     request: OptimizeScheduleRequest,
     controller: AnalyticsControllerDep,
