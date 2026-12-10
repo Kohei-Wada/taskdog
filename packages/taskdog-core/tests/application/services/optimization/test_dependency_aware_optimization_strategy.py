@@ -186,3 +186,39 @@ class TestDependencyAwareOptimizationStrategy(BaseOptimizationStrategyTest):
         assert updated_medium.planned_start == datetime(2025, 10, 21, 0, 0, 0)
         # Latest deadline should be last
         assert updated_high.planned_start == datetime(2025, 10, 22, 0, 0, 0)
+
+    def test_dependency_aware_schedules_dependencies_first(self):
+        """A task is never scheduled before a task it depends on.
+
+        t2 blocks t3 and has the earliest deadline, so the blocking-count and
+        deadline keys alone would put it ahead of its own dependency t1.
+        """
+        from taskdog_core.application.dto.optimize_params import OptimizeParams
+        from taskdog_core.application.services.optimization.strategy_factory import (
+            StrategyFactory,
+        )
+        from taskdog_core.domain.entities.task import Task
+
+        t1 = Task(name="t1", id=1, estimated_duration=8, deadline=datetime(2027, 1, 29))
+        t2 = Task(
+            name="t2",
+            id=2,
+            estimated_duration=8,
+            depends_on=[1],
+            deadline=datetime(2027, 1, 15),
+        )
+        t3 = Task(name="t3", id=3, estimated_duration=8, depends_on=[2])
+        params = OptimizeParams(
+            start_date=datetime(2027, 1, 4, 9, 0, 0), max_hours_per_day=8
+        )
+
+        result = StrategyFactory.create("dependency_aware").optimize_tasks(
+            [t1, t2, t3], {}, params
+        )
+
+        starts = {t.id: t.planned_start.date() for t in result.tasks}
+        assert starts == {
+            1: date(2027, 1, 4),
+            2: date(2027, 1, 5),
+            3: date(2027, 1, 6),
+        }
