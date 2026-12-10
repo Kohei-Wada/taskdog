@@ -175,14 +175,8 @@ class TaskTable(DataTable, TUIWidget, ViNavigationMixin):  # type: ignore[type-a
         self.add_column(Text(HEADER_DEPENDENCIES, justify=JUSTIFY_DEPENDENCIES))
         self.add_column(Text(HEADER_TAGS, justify=JUSTIFY_TAGS))
 
-    def load_tasks(self, view_models: list[TaskRowViewModel]) -> None:
-        """Load task ViewModels into the table.
-
-        Args:
-            view_models: List of TaskRowViewModel to display (kept for API compatibility)
-        """
-        # NOTE: view_models parameter ignored - data is read from app.state (Step 5)
-        # NOTE: Filter state is managed in TUIState, not cleared here
+    def load_tasks(self) -> None:
+        """Load the filtered task ViewModels from TUIState into the table."""
         self._render_tasks(self.tui_state.filtered_viewmodels)
 
     def _render_tasks(self, view_models: list[TaskRowViewModel]) -> None:
