@@ -49,7 +49,7 @@ class StatusChangeUseCase[TInput: SingleTaskInput](
             time_provider: Provider for status-change timestamps
         """
         self.repository = repository
-        self.validator_registry = TaskFieldValidatorRegistry(repository)
+        self.validator_registry = TaskFieldValidatorRegistry(repository, time_provider)
         self.status_service = TaskStatusService(time_provider)
 
     def execute(self, input_dto: TInput) -> StatusChangeOutput:

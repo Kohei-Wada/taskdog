@@ -98,7 +98,9 @@ class TaskCrudController(BaseTaskController):
         """
         logger.info(f"Creating task: name='{name}', priority={priority}")
 
-        use_case = CreateTaskUseCase(self.repository, self._holiday_checker)
+        use_case = CreateTaskUseCase(
+            self.repository, self._time_provider, self._holiday_checker
+        )
         request = CreateTaskInput(
             name=name,
             priority=priority,

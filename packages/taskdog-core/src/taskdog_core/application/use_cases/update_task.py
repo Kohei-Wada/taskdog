@@ -41,7 +41,7 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
                            from daily allocation calculations
         """
         self.repository = repository
-        self.validator_registry = TaskFieldValidatorRegistry(repository)
+        self.validator_registry = TaskFieldValidatorRegistry(repository, time_provider)
         self.status_service = TaskStatusService(time_provider)
         self._strategy = ActualScheduleStrategy(holiday_checker=holiday_checker)
 

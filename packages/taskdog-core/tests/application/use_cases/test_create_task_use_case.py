@@ -1,12 +1,13 @@
 """Tests for CreateTaskUseCase."""
 
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 
 from taskdog_core.application.dto.create_task_input import CreateTaskInput
 from taskdog_core.application.use_cases.create_task import CreateTaskUseCase
 from taskdog_core.domain.exceptions.task_exceptions import TaskValidationError
+from tests.helpers.time_provider import FakeTimeProvider
 
 
 def next_monday(hour: int = 9) -> datetime:
@@ -27,7 +28,9 @@ class TestCreateTaskUseCase:
     def setup(self, repository):
         """Initialize use case for each test."""
         self.repository = repository
-        self.use_case = CreateTaskUseCase(self.repository)
+        self.use_case = CreateTaskUseCase(
+            self.repository, FakeTimeProvider(datetime.now())
+        )
 
     def test_execute_creates_task_with_id(self):
         """Test execute creates task with auto-generated ID."""
@@ -189,7 +192,9 @@ class TestCreateTaskUseCaseFieldValidation:
     @pytest.fixture(autouse=True)
     def setup(self, repository):
         self.repository = repository
-        self.use_case = CreateTaskUseCase(self.repository)
+        self.use_case = CreateTaskUseCase(
+            self.repository, FakeTimeProvider(datetime.now())
+        )
 
     @pytest.mark.parametrize("field", ["deadline", "planned_start", "planned_end"])
     def test_rejects_past_datetime(self, field):
@@ -197,6 +202,15 @@ class TestCreateTaskUseCaseFieldValidation:
         input_dto = CreateTaskInput(name="Past", priority=1, **{field: past})
 
         with pytest.raises(TaskValidationError, match=field):
+            self.use_case.execute(input_dto)
+
+        assert self.repository.get_all() == []
+
+    def test_rejects_timezone_aware_datetime(self):
+        aware = datetime(2099, 3, 10, 9, 0, tzinfo=UTC)
+        input_dto = CreateTaskInput(name="Aware", priority=1, deadline=aware)
+
+        with pytest.raises(TaskValidationError, match="deadline"):
             self.use_case.execute(input_dto)
 
         assert self.repository.get_all() == []
