@@ -82,7 +82,7 @@ Controllers instantiate use cases, build request DTOs, and apply config defaults
 - `routers/`: tasks, lifecycle, relationships, analytics, notes, audit, bulk, tags, websocket.
 - `models/`: Pydantic request/response models (responses built via `model_validate(dto, from_attributes=True)`).
 - `dependencies.py`: FastAPI DI (`CrudControllerDep`, `LifecycleControllerDep`, … `NotesRepositoryDep`, `ConnectionManagerDep`).
-- Endpoints documented at `/docs` (OpenAPI) and `/redoc`; health at `/health`; real-time updates over `WebSocket /ws` (client-ID via `token` query param).
+- Endpoints documented at `/docs` (OpenAPI) and `/redoc`; health at `/health`; real-time updates over `WebSocket /ws` (API key via `token` query param).
 
 ### taskdog-ui (`packages/taskdog-ui/src/taskdog/`)
 

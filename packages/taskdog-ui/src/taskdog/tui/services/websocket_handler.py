@@ -25,22 +25,16 @@ class WebSocketHandler:
         *,
         notify: NotifyFn,
         reload_tasks: Callable[[], None],
-        set_client_id: Callable[[str], None],
-        get_client_id: Callable[[], str | None],
     ) -> None:
         """Initialize the WebSocket handler.
 
         Args:
             notify: Show a notification to the user.
             reload_tasks: Trigger the app's debounced task-list reload.
-            set_client_id: Record this client's ID (from the connected event).
-            get_client_id: Read this client's current ID.
         """
         self.registry = EventHandlerRegistry(
             notify=notify,
             reload_tasks=reload_tasks,
-            set_client_id=set_client_id,
-            get_client_id=get_client_id,
         )
 
     def handle_message(self, message: dict[str, Any]) -> None:
