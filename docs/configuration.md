@@ -4,10 +4,16 @@ Complete guide to configuring Taskdog.
 
 ## Configuration File Location
 
-Taskdog looks for configuration in the following locations (in order):
+Taskdog reads one TOML file per component from `$XDG_CONFIG_HOME/taskdog/` (fallback: `~/.config/taskdog/`):
 
-1. `$XDG_CONFIG_HOME/taskdog/core.toml`
-2. `~/.config/taskdog/core.toml` (fallback)
+| File | Read by | Sections |
+| ---- | ------- | -------- |
+| `core.toml` | server | `[region]`, `[storage]` |
+| `server.toml` | server | `[auth]` |
+| `cli.toml` | CLI/TUI | `[api]`, `[ui]`, `[input_defaults]`, `[notes]`, `[gantt]`, `[keybindings]` |
+| `mcp.toml` | MCP server | `[api]` |
+
+All files are optional. See [examples/](https://github.com/Kohei-Wada/taskdog/tree/main/examples) for commented examples.
 
 Create the directory if it doesn't exist:
 
@@ -19,9 +25,9 @@ mkdir -p ~/.config/taskdog
 
 Settings are resolved in the following order (highest to lowest priority):
 
-1. **Environment variables** (e.g., `TASKDOG_API_URL`)
+1. **Environment variables** (e.g., `TASKDOG_API_BASE_URL`)
 2. **CLI arguments** (e.g., `--max-hours-per-day`)
-3. **Configuration file** (`core.toml`)
+3. **Configuration file** (`core.toml`, `cli.toml`, ...)
 4. **Default values** (hardcoded in application)
 
 ## Server Configuration
@@ -83,9 +89,10 @@ export TASKDOG_API_KEY=your-secret-api-key-1
 
 ### UI Settings
 
-The `[ui]` section configures TUI appearance.
+The `[ui]` section of `cli.toml` configures TUI appearance.
 
 ```toml
+# ~/.config/taskdog/cli.toml
 [ui]
 theme = "textual-dark"        # TUI theme (default: "textual-dark")
 ```
@@ -104,9 +111,10 @@ theme = "textual-dark"        # TUI theme (default: "textual-dark")
 
 ### Region Settings
 
-The `[region]` section configures regional settings for holiday checking.
+The `[region]` section of `core.toml` configures regional settings for holiday checking.
 
 ```toml
+# ~/.config/taskdog/core.toml
 [region]
 country = "JP"                 # ISO 3166-1 alpha-2 country code
 ```
@@ -124,9 +132,10 @@ country = "JP"                 # ISO 3166-1 alpha-2 country code
 
 ### Storage Settings
 
-The `[storage]` section configures data persistence.
+The `[storage]` section of `core.toml` configures data persistence.
 
 ```toml
+# ~/.config/taskdog/core.toml
 [storage]
 database_url = "~/.local/share/taskdog/tasks.db"  # SQLite database location
 backend = "sqlite"             # Storage backend (default: "sqlite")
@@ -160,11 +169,7 @@ cp ~/.local/share/taskdog/tasks.db ~/.local/share/taskdog/tasks.db.backup
 
 ### Notes
 
-Task notes are stored as separate markdown files:
-
-**Location:** `$XDG_DATA_HOME/taskdog/notes/` (fallback: `~/.local/share/taskdog/notes/`)
-
-**Format:** One `.md` file per task, named by task ID: `1.md`, `2.md`, etc.
+Task notes are stored as markdown in the same SQLite database as the tasks, so backing up the database also backs up the notes.
 
 ## Environment Variables
 
@@ -212,7 +217,7 @@ Override config file location:
 
 ```bash
 export XDG_CONFIG_HOME=/custom/path
-# Config file will be: /custom/path/taskdog/core.toml
+# Config files will be: /custom/path/taskdog/core.toml, cli.toml, ...
 ```
 
 ### XDG_DATA_HOME
@@ -221,8 +226,7 @@ Override data storage location:
 
 ```bash
 export XDG_DATA_HOME=/custom/path
-# Database will be: /custom/path/taskdog/tasks.db
-# Notes will be: /custom/path/taskdog/notes/
+# Database (tasks and notes) will be: /custom/path/taskdog/tasks.db
 ```
 
 ### EDITOR
@@ -251,21 +255,47 @@ Bare minimum to get started (most settings have sensible defaults):
 
 ### Full Configuration
 
-Complete configuration with all options:
+Complete configuration with all options. Server settings go in `core.toml`:
 
 ```toml
-# UI Settings
-[ui]
-theme = "tokyo-night"
-
-# Region Settings
+# ~/.config/taskdog/core.toml
 [region]
 country = "JP"
 
-# Storage Settings
 [storage]
 database_url = "~/.local/share/taskdog/tasks.db"
 backend = "sqlite"
+```
+
+CLI/TUI settings go in `cli.toml`:
+
+```toml
+# ~/.config/taskdog/cli.toml
+[api]
+base_url = "http://127.0.0.1:8000"
+api_key = "your-secret-api-key"
+
+[ui]
+theme = "tokyo-night"
+
+# Times added when a date-only value is entered in the TUI
+[input_defaults]
+deadline_time = "18:30"
+planned_start_time = "09:30"
+planned_end_time = "18:30"
+
+[notes]
+template = "~/.config/taskdog/note_template.md"
+
+# Workload color thresholds and minimum width of the Gantt chart
+[gantt]
+workload_comfortable_hours = 6.0
+workload_moderate_hours = 8.0
+min_display_days = 56
+
+# Remap TUI keys: binding id = key (see examples/cli.toml for all ids)
+[keybindings]
+start = "ctrl+s"
 ```
 
 ### Remote API Server
@@ -369,6 +399,7 @@ enabled = false
 Configure for US holidays and optimization settings:
 
 ```toml
+# ~/.config/taskdog/core.toml
 [region]
 country = "US"  # Avoid US holidays
 ```
@@ -394,6 +425,7 @@ theme = "dracula"
 Store database in custom location:
 
 ```toml
+# ~/.config/taskdog/core.toml
 [storage]
 database_url = "~/Documents/taskdog/my-tasks.db"
 backend = "sqlite"
@@ -432,7 +464,7 @@ backend = "sqlite"
 1. Fixed tasks (`is_fixed = true`) count towards daily limit but cannot be moved
 2. Check if multiple tasks overlap in schedule
 3. Increase `max_hours_per_day` if needed
-4. Use `--force` flag to re-optimize: `taskdog optimize --force`
+4. Use `--force` flag to re-optimize: `taskdog optimize -a greedy -m 8 --force`
 
 ### Database Not Found
 

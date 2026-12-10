@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from taskdog_server.api.audit_helpers import audit_failures
 from taskdog_server.api.dependencies import (
     AuditLogControllerDep,
     AuthenticatedClientDep,
@@ -12,7 +13,11 @@ from taskdog_server.api.models.responses import DeleteTagResponse
 router = APIRouter()
 
 
-@router.delete("/{tag_name}", response_model=DeleteTagResponse)
+@router.delete(
+    "/{tag_name}",
+    response_model=DeleteTagResponse,
+    dependencies=[audit_failures("delete_tag", resource_type="tag")],
+)
 def delete_tag(
     tag_name: str,
     controller: RelationshipControllerDep,

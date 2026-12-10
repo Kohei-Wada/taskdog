@@ -1,6 +1,6 @@
 """Tests for DateTimeValidator."""
 
-from datetime import time
+from datetime import date, time, timedelta
 
 import pytest
 
@@ -98,6 +98,32 @@ class TestDateTimeValidatorParse:
         assert result is not None
         assert "-" in result  # Contains date separators
         assert ":" in result  # Contains time separators
+
+
+class TestDateTimeValidatorRelativeDays:
+    """today / tomorrow / yesterday, with an optional time."""
+
+    @pytest.mark.parametrize(
+        "input_str,day_offset,expected_time",
+        [
+            ("tomorrow 6pm", 1, "18:00:00"),
+            ("tomorrow 9am", 1, "09:00:00"),
+            ("tomorrow", 1, "18:30:00"),
+            ("Tomorrow", 1, "18:30:00"),
+            ("today 18:00", 0, "18:00:00"),
+            ("today 5pm", 0, "17:00:00"),
+            ("today", 0, "18:30:00"),
+            ("yesterday 9am", -1, "09:00:00"),
+        ],
+    )
+    def test_relative_day(
+        self, input_str: str, day_offset: int, expected_time: str
+    ) -> None:
+        validator = DateTimeValidator("deadline", time(18, 30, 0))
+        expected_date = (date.today() + timedelta(days=day_offset)).isoformat()
+
+        assert validator.validate(input_str).is_valid is True
+        assert validator.parse(input_str) == f"{expected_date} {expected_time}"
 
 
 class TestDateTimeValidatorDefaultTime:

@@ -7,6 +7,9 @@ from taskdog_core.application.dto.create_task_input import CreateTaskInput
 from taskdog_core.application.dto.task_operation_output import TaskOperationOutput
 from taskdog_core.application.queries.workload._strategies import ActualScheduleStrategy
 from taskdog_core.application.use_cases.base import UseCase
+from taskdog_core.application.validators.datetime_validator import (
+    validate_planned_period,
+)
 from taskdog_core.application.validators.validator_registry import (
     TaskFieldValidatorRegistry,
 )
@@ -91,6 +94,7 @@ class CreateTaskUseCase(UseCase[CreateTaskInput, TaskOperationOutput]):
             self.validator_registry.validate_field(
                 field_name, getattr(input_dto, field_name), candidate
             )
+        validate_planned_period(input_dto.planned_start, input_dto.planned_end)
 
     def _calculate_daily_allocations(
         self, input_dto: CreateTaskInput
