@@ -11,6 +11,7 @@ from taskdog_core.domain.exceptions.task_exceptions import (
     TaskNotFoundException,
     TaskValidationError,
 )
+from tests.helpers.time_provider import FakeTimeProvider
 
 
 class TestSetTaskTagsUseCase:
@@ -23,7 +24,7 @@ class TestSetTaskTagsUseCase:
         self.use_case = SetTaskTagsUseCase(self.repository)
 
         # Create a test task
-        create_use_case = CreateTaskUseCase(self.repository)
+        create_use_case = CreateTaskUseCase(self.repository, FakeTimeProvider())
         input_dto = CreateTaskInput(name="Test Task", priority=1)
         self.task = create_use_case.execute(input_dto)
 

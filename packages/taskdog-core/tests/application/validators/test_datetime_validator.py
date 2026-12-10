@@ -1,6 +1,6 @@
 """Tests for DateTimeValidator."""
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -8,6 +8,7 @@ import pytest
 from taskdog_core.application.validators.datetime_validator import DateTimeValidator
 from taskdog_core.domain.entities.task import Task, TaskStatus
 from taskdog_core.domain.exceptions.task_exceptions import TaskValidationError
+from tests.helpers.time_provider import FakeTimeProvider
 
 
 class TestDateTimeValidator:
@@ -150,7 +151,7 @@ class TestDateTimeValidator:
         else:
             value = datetime.now() + timedelta(days=value_days_offset)
 
-        validator = DateTimeValidator(field_name)
+        validator = DateTimeValidator(field_name, FakeTimeProvider(datetime.now()))
 
         if should_pass:
             # Should pass validation without raising
@@ -160,3 +161,25 @@ class TestDateTimeValidator:
             with pytest.raises(TaskValidationError) as exc_info:
                 validator.validate(value, task, self.mock_repository)
             assert error_fragment in str(exc_info.value)
+
+    @pytest.mark.parametrize("actual_start", [None, datetime(2025, 1, 1, 9, 0)])
+    def test_rejects_timezone_aware_datetime(self, actual_start):
+        """Aware values are rejected cleanly instead of crashing the comparison."""
+        task = Task(id=1, name="Test", priority=1, actual_start=actual_start)
+        validator = DateTimeValidator(
+            "deadline", FakeTimeProvider(datetime(2025, 1, 1, 12, 0))
+        )
+        value = datetime(2027, 3, 10, 9, 0, tzinfo=UTC)
+
+        with pytest.raises(TaskValidationError, match="timezone"):
+            validator.validate(value, task, self.mock_repository)
+
+    def test_uses_injected_time_provider(self):
+        """'Past' is judged against the time provider, not the system clock."""
+        task = Task(id=1, name="Test", priority=1)
+        validator = DateTimeValidator(
+            "deadline", FakeTimeProvider(datetime(2099, 1, 1, 12, 0))
+        )
+
+        with pytest.raises(TaskValidationError, match="past date"):
+            validator.validate(datetime(2098, 12, 31), task, self.mock_repository)

@@ -415,7 +415,9 @@ class TestUpdateTaskUseCase:
             hour=17, minute=0, second=0, microsecond=0
         )
 
-        create_use_case = CreateTaskUseCase(self.repository)
+        create_use_case = CreateTaskUseCase(
+            self.repository, FakeTimeProvider(datetime.now())
+        )
         create_input = CreateTaskInput(
             name="Task with schedule",
             priority=1,
