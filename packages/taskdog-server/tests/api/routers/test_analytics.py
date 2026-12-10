@@ -139,6 +139,24 @@ class TestAnalyticsRouter:
         assert "frontend" in tag_names
         assert "database" in tag_names
 
+    def test_get_tag_statistics_reports_completion_rate_and_tagged_tasks(
+        self, client, task_factory
+    ):
+        """Test tag statistics include per-tag completion rate and tagged count."""
+        task_factory.create(
+            name="Done", priority=1, tags=["backend"], status=TaskStatus.COMPLETED
+        )
+        task_factory.create(name="Open", priority=1, tags=["backend", "api"])
+        task_factory.create(name="Untagged", priority=1)
+
+        response = client.get("/api/v1/tags/statistics")
+
+        assert response.status_code == 200
+        data = response.json()
+        rates = {item["tag"]: item["completion_rate"] for item in data["tags"]}
+        assert rates == {"backend": 0.5, "api": 0.0}
+        assert data["total_tagged_tasks"] == 2
+
     # ===== GET /gantt Tests =====
 
     def test_get_gantt_chart_with_no_tasks(self, client):

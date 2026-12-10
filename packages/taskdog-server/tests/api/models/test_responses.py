@@ -631,7 +631,9 @@ class TestTagStatisticsResponses:
         ]
 
         # Act
-        response = TagStatisticsResponse(tags=items, total_tags=2)
+        response = TagStatisticsResponse(
+            tags=items, total_tags=2, total_tagged_tasks=30
+        )
 
         # Assert
         assert len(response.tags) == 2
