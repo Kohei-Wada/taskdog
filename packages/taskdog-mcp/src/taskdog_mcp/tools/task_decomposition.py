@@ -156,9 +156,11 @@ def register_decomposition_tools(mcp: MCPServer, client: TaskdogApiClient) -> No
         if created_subtasks:
             _update_decomposition_notes(client, task_id, created_subtasks)
 
+        original_archived = False
         if archive_original and created_subtasks:
             try:
                 client.archive_task(task_id)
+                original_archived = True
             except Exception as archive_error:
                 errors.append(
                     {
@@ -177,7 +179,7 @@ def register_decomposition_tools(mcp: MCPServer, client: TaskdogApiClient) -> No
             "total_estimated_hours": total_hours,
             "group_tag": group_tag,
             "dependencies_created": create_dependencies and len(created_subtasks) > 1,
-            "original_archived": archive_original and len(errors) == 0,
+            "original_archived": original_archived,
             "errors": errors or None,
             "message": f"Decomposed '{original_task.name}' into {len(created_subtasks)} subtasks (total: {total_hours}h)",
         }

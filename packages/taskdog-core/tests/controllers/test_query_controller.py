@@ -256,6 +256,19 @@ class TestQueryController:
         assert result.tag_counts["work"] == 2
         assert result.tag_counts["urgent"] == 1
 
+    def test_get_tag_statistics_reports_completion_rate_per_tag(self):
+        """Test get_tag_statistics reports the completed share of each tag."""
+        self.repository.create(
+            name="Done", priority=1, status=TaskStatus.COMPLETED, tags=["work"]
+        )
+        self.repository.create(
+            name="Open", priority=1, status=TaskStatus.PENDING, tags=["work", "home"]
+        )
+
+        result = self.controller.get_tag_statistics()
+
+        assert result.completion_rates == {"work": 0.5, "home": 0.0}
+
     def test_get_tag_statistics_with_no_tags(self):
         """Test get_tag_statistics when no tasks have tags."""
         # Create test task without tags

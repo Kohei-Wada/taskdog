@@ -22,6 +22,7 @@ from taskdog_core.application.services.optimization.strategy_factory import (
 )
 from taskdog_core.application.use_cases.get_task_detail import GetTaskDetailUseCase
 from taskdog_core.application.use_cases.list_tasks import ListTasksUseCase
+from taskdog_core.domain.entities.task import TaskStatus
 from taskdog_core.domain.repositories.notes_repository import NotesRepository
 from taskdog_core.domain.repositories.task_repository import TaskRepository
 from taskdog_core.domain.services.time_provider import ITimeProvider
@@ -123,10 +124,20 @@ class QueryController:
         # Use SQL COUNT for efficiency instead of loading all tasks
         total_tagged_tasks = self.repository.count_tasks_with_tags()
 
+        completed_counts: dict[str, int] = {}
+        for task in self.repository.get_filtered(status=TaskStatus.COMPLETED):
+            for tag in task.tags:
+                completed_counts[tag] = completed_counts.get(tag, 0) + 1
+        completion_rates = {
+            tag: completed_counts.get(tag, 0) / count
+            for tag, count in tag_counts.items()
+        }
+
         return TagStatisticsOutput(
             tag_counts=tag_counts,
             total_tags=total_tags,
             total_tagged_tasks=total_tagged_tasks,
+            completion_rates=completion_rates,
         )
 
     def get_task_by_id(self, task_id: int) -> TaskByIdOutput:

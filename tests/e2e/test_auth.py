@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import httpx
 import pytest
 from taskdog_client.taskdog_api_client import TaskdogApiClient
 
@@ -51,3 +52,11 @@ def test_valid_key_is_accepted(auth_server: str) -> None:
         assert created.id > 0
     finally:
         api.close()
+
+
+def test_non_ascii_key_is_rejected_with_401(auth_server: str) -> None:
+    response = httpx.get(
+        f"{auth_server}/api/v1/tasks",
+        headers={"X-Api-Key": "sk-été".encode()},
+    )
+    assert response.status_code == 401

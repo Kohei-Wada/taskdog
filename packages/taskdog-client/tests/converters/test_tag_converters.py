@@ -17,6 +17,7 @@ class TestConvertToTagStatisticsOutput:
                 {"tag": "frontend", "count": 3, "completion_rate": 0.33},
             ],
             "total_tags": 3,
+            "total_tagged_tasks": 12,
         }
 
         result = convert_to_tag_statistics_output(data)
@@ -26,7 +27,12 @@ class TestConvertToTagStatisticsOutput:
         assert result.tag_counts["urgent"] == 5
         assert result.tag_counts["backend"] == 8
         assert result.tag_counts["frontend"] == 3
-        assert result.total_tagged_tasks == 0  # Not available from API
+        assert result.total_tagged_tasks == 12
+        assert result.completion_rates == {
+            "urgent": 0.6,
+            "backend": 0.75,
+            "frontend": 0.33,
+        }
 
     def test_single_tag(self):
         """Test with single tag."""
@@ -35,6 +41,7 @@ class TestConvertToTagStatisticsOutput:
                 {"tag": "important", "count": 10, "completion_rate": 0.5},
             ],
             "total_tags": 1,
+            "total_tagged_tasks": 10,
         }
 
         result = convert_to_tag_statistics_output(data)
@@ -48,6 +55,7 @@ class TestConvertToTagStatisticsOutput:
         data = {
             "tags": [],
             "total_tags": 0,
+            "total_tagged_tasks": 0,
         }
 
         result = convert_to_tag_statistics_output(data)
@@ -64,6 +72,7 @@ class TestConvertToTagStatisticsOutput:
         data = {
             "tags": tags,
             "total_tags": 10,
+            "total_tagged_tasks": 10,
         }
 
         result = convert_to_tag_statistics_output(data)
@@ -82,6 +91,7 @@ class TestConvertToTagStatisticsOutput:
                 {"tag": "v1.0", "count": 2, "completion_rate": 1.0},
             ],
             "total_tags": 3,
+            "total_tagged_tasks": 5,
         }
 
         result = convert_to_tag_statistics_output(data)
@@ -89,21 +99,6 @@ class TestConvertToTagStatisticsOutput:
         assert result.tag_counts["high-priority"] == 5
         assert result.tag_counts["feature_request"] == 3
         assert result.tag_counts["v1.0"] == 2
-
-    def test_completion_rate_ignored(self):
-        """Test that completion_rate is not included in output (not needed)."""
-        data = {
-            "tags": [
-                {"tag": "test", "count": 5, "completion_rate": 0.8},
-            ],
-            "total_tags": 1,
-        }
-
-        result = convert_to_tag_statistics_output(data)
-
-        # Result only has tag_counts, total_tags, total_tagged_tasks
-        assert result.tag_counts["test"] == 5
-        # completion_rate is not preserved in output
 
     def test_high_counts(self):
         """Test with high task counts."""
@@ -113,6 +108,7 @@ class TestConvertToTagStatisticsOutput:
                 {"tag": "priority", "count": 5000, "completion_rate": 0.6},
             ],
             "total_tags": 2,
+            "total_tagged_tasks": 10000,
         }
 
         result = convert_to_tag_statistics_output(data)

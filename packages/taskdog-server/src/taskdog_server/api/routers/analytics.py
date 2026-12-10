@@ -194,15 +194,20 @@ def get_tag_statistics(
     """
     result = controller.get_tag_statistics()
 
-    # Convert DTO to response model
-    # Note: TagStatisticsOutput.tag_counts is a dict[str, int]
-    # completion_rate is not available in the DTO, so we set it to 0.0
     tags = [
-        TagStatisticsItem(tag=tag_name, count=count, completion_rate=0.0)
+        TagStatisticsItem(
+            tag=tag_name,
+            count=count,
+            completion_rate=result.completion_rates.get(tag_name, 0.0),
+        )
         for tag_name, count in result.tag_counts.items()
     ]
 
-    return TagStatisticsResponse(tags=tags, total_tags=result.total_tags)
+    return TagStatisticsResponse(
+        tags=tags,
+        total_tags=result.total_tags,
+        total_tagged_tasks=result.total_tagged_tasks,
+    )
 
 
 @router.get("/gantt", response_model=TaskListResponse)
