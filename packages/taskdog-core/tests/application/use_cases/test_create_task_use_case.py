@@ -206,15 +206,6 @@ class TestCreateTaskUseCaseFieldValidation:
 
         assert self.repository.get_all() == []
 
-    def test_rejects_timezone_aware_datetime(self):
-        aware = datetime(2099, 3, 10, 9, 0, tzinfo=UTC)
-        input_dto = CreateTaskInput(name="Aware", priority=1, deadline=aware)
-
-        with pytest.raises(TaskValidationError, match="deadline"):
-            self.use_case.execute(input_dto)
-
-        assert self.repository.get_all() == []
-
     def test_accepts_future_datetime(self):
         future = datetime.now() + timedelta(days=1)
         input_dto = CreateTaskInput(name="Future", priority=1, deadline=future)
@@ -240,3 +231,12 @@ class TestCreateTaskUseCaseFieldValidation:
 
         with pytest.raises(TaskValidationError, match="deadline"):
             self.use_case.execute(input_dto)
+
+    def test_rejects_timezone_aware_datetime(self):
+        aware = datetime(2099, 3, 10, 9, 0, tzinfo=UTC)
+        input_dto = CreateTaskInput(name="Aware", priority=1, deadline=aware)
+
+        with pytest.raises(TaskValidationError, match="deadline"):
+            self.use_case.execute(input_dto)
+
+        assert self.repository.get_all() == []
