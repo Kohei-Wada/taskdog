@@ -87,7 +87,6 @@ def _fake_output(period: str) -> StatisticsOutput:
 
 def _make_app() -> TaskdogTUI:
     api_client = MagicMock()
-    api_client.client_id = "test"
     api_client.calculate_statistics.side_effect = lambda period: _fake_output(period)
     ws = MagicMock()
     ws.connect = AsyncMock()

@@ -5,8 +5,16 @@ value serialization, capturing pre-change task state, diffing changed fields,
 and the task-resource ``log_operation`` call.
 """
 
+from collections.abc import Iterator
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
+
+from fastapi import Depends, Request
+
+from taskdog_server.api.dependencies import (
+    AuditLogControllerDep,
+    AuthenticatedClientDep,
+)
 
 if TYPE_CHECKING:
     from taskdog_core.controllers.audit_log_controller import AuditLogController
@@ -80,3 +88,33 @@ def log_task_operation(
         new_values=new_values,
         success=True,
     )
+
+
+def audit_failures(operation: str, resource_type: str = "task") -> Any:
+    """Route dependency that logs a failed audit entry when the endpoint raises.
+
+    The resource ID is taken from the ``task_id`` path parameter when present.
+    The exception is re-raised so the app-level handlers still build the response.
+    """
+
+    def dependency(
+        request: Request,
+        audit_controller: AuditLogControllerDep,
+        client_name: AuthenticatedClientDep,
+    ) -> Iterator[None]:
+        try:
+            yield
+        except Exception as exc:
+            task_id = request.path_params.get("task_id")
+            audit_controller.log_operation(
+                operation=operation,
+                resource_type=resource_type,
+                resource_id=int(task_id) if task_id is not None else None,
+                resource_name=request.path_params.get("tag_name"),
+                client_name=client_name,
+                success=False,
+                error_message=str(exc),
+            )
+            raise
+
+    return Depends(dependency)
