@@ -341,6 +341,13 @@ class TestAnalyticsRouter:
         assert response2.status_code == 200
         assert len(response2.json()["tasks"]) == 1  # Archived included
 
+    def test_get_gantt_chart_rejects_unknown_sort_key(self, client):
+        """Test an unknown sort key is a 422 listing the valid keys, not a 500."""
+        response = client.get("/api/v1/gantt?sort=bogus")
+
+        assert response.status_code == 422
+        assert "deadline" in response.text
+
     def test_get_gantt_chart_with_sorting(self, client, task_factory):
         """Test getting Gantt chart data with sorting."""
         # Arrange - create tasks with different deadlines
@@ -395,6 +402,16 @@ class TestAnalyticsRouter:
         assert "failures" in data
         assert "message" in data
         assert data["summary"]["algorithm"] == "greedy"
+
+    def test_optimize_schedule_rejects_unknown_algorithm(self, client):
+        """Test an unknown algorithm is a 422 listing the valid ones, not a 500."""
+        response = client.post(
+            "/api/v1/optimize",
+            json={"algorithm": "bogus", "max_hours_per_day": 6.0},
+        )
+
+        assert response.status_code == 422
+        assert "greedy" in response.text
 
     def test_optimize_schedule_with_required_fields(self, client, task_factory):
         """Test schedule optimization with required parameters."""
