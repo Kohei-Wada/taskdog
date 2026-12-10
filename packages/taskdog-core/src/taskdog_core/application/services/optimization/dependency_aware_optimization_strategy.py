@@ -1,5 +1,7 @@
 """Dependency-aware optimization strategy implementation using Critical Path Method."""
 
+import heapq
+from collections.abc import Callable
 from datetime import datetime
 
 from taskdog_core.application.services.optimization.greedy_based_optimization_strategy import (
@@ -15,10 +17,11 @@ class DependencyAwareOptimizationStrategy(GreedyBasedOptimizationStrategy):
     prioritizing tasks that block other tasks (critical path tasks):
 
     1. Calculate blocking count: How many tasks depend on each task
-    2. Sort by blocking count (higher = schedule first)
-    3. Secondary sort by deadline (earlier first)
-    4. Tertiary sort by priority (higher first)
-    5. Allocate time blocks using greedy forward allocation
+    2. Order topologically, so a task never comes before its dependencies
+    3. Among ready tasks, sort by blocking count (higher = schedule first)
+    4. Secondary sort by deadline (earlier first)
+    5. Tertiary sort by priority (higher first)
+    6. Allocate time blocks using greedy forward allocation
     """
 
     DISPLAY_NAME = "Dependency Aware"
@@ -48,4 +51,36 @@ class DependencyAwareOptimizationStrategy(GreedyBasedOptimizationStrategy):
                 -priority_val,
             )
 
-        return sorted(tasks, key=critical_path_key)
+        return self._topological_order(tasks, critical_path_key)
+
+    @staticmethod
+    def _topological_order(
+        tasks: list[Task], key: Callable[[Task], tuple[int, datetime, int]]
+    ) -> list[Task]:
+        """Order tasks after their dependencies, picking the lowest key among ready ones."""
+        index_by_id = {t.id: i for i, t in enumerate(tasks) if t.id is not None}
+        pending = [0] * len(tasks)
+        dependents: list[list[int]] = [[] for _ in tasks]
+        for i, task in enumerate(tasks):
+            deps = {index_by_id[d] for d in task.depends_on if d in index_by_id}
+            for dep_index in deps - {i}:
+                pending[i] += 1
+                dependents[dep_index].append(i)
+
+        ready = [(key(t), i) for i, t in enumerate(tasks) if not pending[i]]
+        heapq.heapify(ready)
+        ordered: list[int] = []
+        while ready:
+            _, i = heapq.heappop(ready)
+            ordered.append(i)
+            for j in dependents[i]:
+                pending[j] -= 1
+                if not pending[j]:
+                    heapq.heappush(ready, (key(tasks[j]), j))
+
+        # Tasks in a dependency cycle never become ready; keep them, key-sorted
+        cyclic = sorted(
+            set(range(len(tasks))) - set(ordered),
+            key=lambda i: key(tasks[i]),
+        )
+        return [tasks[i] for i in ordered + cyclic]
