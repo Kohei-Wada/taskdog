@@ -7,6 +7,18 @@ from typing import Any
 from taskdog_core.domain.entities.task import Task
 from taskdog_core.shared.constants import SORT_SENTINEL_FUTURE
 
+SORT_KEYS = (
+    "id",
+    "priority",
+    "deadline",
+    "name",
+    "status",
+    "planned_start",
+    "estimated_duration",
+    "created_at",
+    "updated_at",
+)
+
 
 class TaskSorter:
     """Sort tasks by multiple criteria.
@@ -41,19 +53,10 @@ class TaskSorter:
         Raises:
             ValueError: If sort_by is not a valid sort key
         """
-        valid_keys = [
-            "id",
-            "priority",
-            "deadline",
-            "name",
-            "status",
-            "planned_start",
-            "estimated_duration",
-            "created_at",
-            "updated_at",
-        ]
-        if sort_by not in valid_keys:
-            raise ValueError(f"Invalid sort_by: {sort_by}. Must be one of {valid_keys}")
+        if sort_by not in SORT_KEYS:
+            raise ValueError(
+                f"Invalid sort_by: {sort_by}. Must be one of {list(SORT_KEYS)}"
+            )
 
         # Get the appropriate sort key function
         key_func = self._get_sort_key_function(sort_by)

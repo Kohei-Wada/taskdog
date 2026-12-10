@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from pydantic import AfterValidator
 
 from taskdog_core.application.dto.query_inputs import ListTasksInput
 from taskdog_server.api.audit_helpers import (
@@ -28,7 +29,7 @@ from taskdog_server.api.models.responses import (
     UpdateTaskResponse,
 )
 from taskdog_server.api.utils import parse_iso_date
-from taskdog_server.api.validators import MAX_TAG_FILTERS
+from taskdog_server.api.validators import MAX_TAG_FILTERS, validate_sort_key
 
 router = APIRouter()
 
@@ -107,7 +108,9 @@ def list_tasks(
     ] = None,
     start_date: Annotated[str | None, Query(description="Filter by start date")] = None,
     end_date: Annotated[str | None, Query(description="Filter by end date")] = None,
-    sort: Annotated[str, Query(description="Sort field")] = "id",
+    sort: Annotated[
+        str, Query(description="Sort field"), AfterValidator(validate_sort_key)
+    ] = "id",
     reverse: Annotated[bool, Query(description="Reverse sort order")] = False,
     include_gantt: Annotated[
         bool, Query(description="Include Gantt chart data in response")

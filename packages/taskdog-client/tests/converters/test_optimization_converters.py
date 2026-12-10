@@ -1,5 +1,7 @@
 """Tests for optimization converter functions."""
 
+from datetime import date
+
 from taskdog_client.converters.optimization_converters import (
     _parse_optimization_summary,
     _parse_scheduling_failures,
@@ -147,6 +149,10 @@ class TestConvertToOptimizationOutput:
                     "reason": "Dependency conflict",
                 },
             ],
+            "scheduled": [
+                {"task_id": i, "task_name": f"Task {i}"} for i in range(1, 9)
+            ],
+            "daily_allocations": {"2025-01-01": 6.0},
             "message": "Optimization completed",
         }
 
@@ -158,7 +164,7 @@ class TestConvertToOptimizationOutput:
         assert len(result.failed_tasks) == 2
         assert result.failed_tasks[0].task.id == 11
         assert result.failed_tasks[0].reason == "No available time"
-        assert len(result.successful_tasks) == 8
+        assert [t.id for t in result.successful_tasks] == list(range(1, 9))
 
     def test_all_successful(self):
         """Test when all tasks are scheduled successfully."""
@@ -173,6 +179,10 @@ class TestConvertToOptimizationOutput:
                 "algorithm": "balanced",
             },
             "failures": [],
+            "scheduled": [
+                {"task_id": i, "task_name": f"Task {i}"} for i in range(1, 6)
+            ],
+            "daily_allocations": {},
             "message": "All tasks scheduled",
         }
 
@@ -200,6 +210,8 @@ class TestConvertToOptimizationOutput:
                 {"task_id": 2, "task_name": "Task 2", "reason": "Error 2"},
                 {"task_id": 3, "task_name": "Task 3", "reason": "Error 3"},
             ],
+            "scheduled": [],
+            "daily_allocations": {},
             "message": "All tasks failed",
         }
 
@@ -210,25 +222,37 @@ class TestConvertToOptimizationOutput:
         assert len(result.successful_tasks) == 0
         assert len(result.summary.unscheduled_tasks) == 3
 
-    def test_daily_allocations_empty(self):
-        """Test that daily_allocations is empty (not provided by API)."""
+    def test_scheduled_tasks_and_daily_allocations(self):
+        """Test the scheduled tasks and daily allocations come from the response."""
         data = {
             "summary": {
-                "total_tasks": 5,
-                "scheduled_tasks": 5,
+                "total_tasks": 2,
+                "scheduled_tasks": 2,
                 "failed_tasks": 0,
-                "total_hours": 25.0,
+                "total_hours": 5.0,
                 "start_date": "2025-01-01",
-                "end_date": "2025-01-05",
+                "end_date": "2025-01-02",
                 "algorithm": "greedy",
             },
             "failures": [],
+            "scheduled": [
+                {"task_id": 7, "task_name": "Write spec"},
+                {"task_id": 9, "task_name": "Review spec"},
+            ],
+            "daily_allocations": {"2025-01-01": 4.0, "2025-01-02": 1.0},
             "message": "Success",
         }
 
         result = convert_to_optimization_output(data)
 
-        assert result.daily_allocations == {}
+        assert [(t.id, t.name) for t in result.successful_tasks] == [
+            (7, "Write spec"),
+            (9, "Review spec"),
+        ]
+        assert result.daily_allocations == {
+            date(2025, 1, 1): 4.0,
+            date(2025, 1, 2): 1.0,
+        }
 
     def test_task_states_before_empty(self):
         """Test that task_states_before is empty (not provided by API)."""
@@ -243,6 +267,8 @@ class TestConvertToOptimizationOutput:
                 "algorithm": "greedy",
             },
             "failures": [],
+            "scheduled": [],
+            "daily_allocations": {},
             "message": "Success",
         }
 

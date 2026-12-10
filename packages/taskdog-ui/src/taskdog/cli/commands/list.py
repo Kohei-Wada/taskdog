@@ -67,10 +67,9 @@ def list_command(
     Examples:
         taskdog list                              # Show non-archived tasks
         taskdog list -a                           # Show all tasks (including archived)
-        taskdog list --status archived            # Show only archived tasks
         taskdog list --status completed           # Show only completed tasks
         taskdog list -t work -t urgent            # Tasks with tag "work" OR "urgent"
-        taskdog list -s priority -r               # Sort by priority descending
+        taskdog list --sort priority -r           # Sort by priority descending
         taskdog list --fields id,name,status      # Show specific fields only
         taskdog list --start-date 2025-10-01      # Tasks with dates >= Oct 1
         taskdog list --start-date 2025-10-01 --end-date 2025-10-31  # October tasks

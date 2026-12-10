@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from fastapi import APIRouter, Query
+from pydantic import AfterValidator
 
 from taskdog_core.application.dto.query_inputs import ListTasksInput
 from taskdog_server.api.audit_helpers import audit_failures
@@ -29,6 +30,7 @@ from taskdog_server.api.models.responses import (
     OptimizationSummary,
     PriorityDistribution,
     RescheduleStatisticsData,
+    ScheduledTask,
     SchedulingFailure,
     StatisticsResponse,
     TagStatisticsItem,
@@ -39,7 +41,7 @@ from taskdog_server.api.models.responses import (
     TrendData,
 )
 from taskdog_server.api.utils import parse_iso_date
-from taskdog_server.api.validators import MAX_TAG_FILTERS
+from taskdog_server.api.validators import MAX_TAG_FILTERS, validate_sort_key
 
 router = APIRouter()
 
@@ -241,7 +243,9 @@ def get_gantt_chart(
             "Filters tasks when no task filter dates are given."
         ),
     ] = None,
-    sort: Annotated[str, Query(description="Sort field")] = "deadline",
+    sort: Annotated[
+        str, Query(description="Sort field"), AfterValidator(validate_sort_key)
+    ] = "deadline",
     reverse: Annotated[bool, Query(description="Reverse sort order")] = False,
 ) -> TaskListResponse:
     """Get Gantt chart data with workload calculations.
@@ -401,6 +405,11 @@ def optimize_schedule(
             algorithm=request.algorithm,
         ),
         failures=failures,
+        scheduled=[
+            ScheduledTask(task_id=t.id, task_name=t.name)
+            for t in result.successful_tasks
+        ],
+        daily_allocations=result.daily_allocations,
         message=message,
     )
 
