@@ -1,11 +1,15 @@
 """Tests for MCP tools."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
+from taskdog_core.application.dto.bulk_operation_output import (
+    BulkOperationOutput,
+    BulkTaskResultOutput,
+)
 from taskdog_core.application.dto.statistics_output import (
     DeadlineComplianceStatistics,
     PriorityDistributionStatistics,
@@ -139,6 +143,15 @@ def create_mock_client() -> MagicMock:
     client.archive_task = MagicMock()
     client.restore_task = MagicMock()
     client.remove_task = MagicMock()
+    # Bulk methods
+    client.bulk_start = MagicMock()
+    client.bulk_complete = MagicMock()
+    client.bulk_pause = MagicMock()
+    client.bulk_cancel = MagicMock()
+    client.bulk_reopen = MagicMock()
+    client.bulk_archive = MagicMock()
+    client.bulk_restore = MagicMock()
+    client.bulk_delete = MagicMock()
     # Lifecycle methods
     client.start_task = MagicMock()
     client.complete_task = MagicMock()
@@ -193,6 +206,8 @@ class TestTaskCrudTools:
             include_archived=False,
             status=None,
             tags=None,
+            start_date=None,
+            end_date=None,
             sort_by="id",
             reverse=False,
         )
@@ -418,6 +433,8 @@ class TestTaskCrudTools:
             include_archived=True,
             status="PENDING",
             tags=["test"],
+            start_date=None,
+            end_date=None,
             sort_by="priority",
             reverse=True,
         )
@@ -427,6 +444,49 @@ class TestTaskCrudTools:
         assert result["tasks"][0]["name"] == "Task 1"
         assert result["tasks"][0]["status"] == "PENDING"
         assert result["tasks"][0]["tags"] == ["test"]
+
+    def test_list_tasks_passes_date_range_as_dates(self) -> None:
+        """Test list_tasks converts ISO start/end dates for the client."""
+        from mcp.server import MCPServer
+        from taskdog_mcp.tools import task_crud
+
+        client = create_mock_client()
+        client.list_tasks.return_value = TaskListOutput(
+            tasks=[], total_count=3, filtered_count=0
+        )
+
+        mcp = MCPServer("test")
+        task_crud.register_tools(mcp, client)
+
+        list_tasks_fn = mcp._tool_manager._tools["list_tasks"].fn
+        result = list_tasks_fn(start_date="2025-12-01", end_date="2025-12-31T18:00:00")
+
+        client.list_tasks.assert_called_once_with(
+            include_archived=False,
+            status=None,
+            tags=None,
+            start_date=date(2025, 12, 1),
+            end_date=date(2025, 12, 31),
+            sort_by="id",
+            reverse=False,
+        )
+        assert result == {"tasks": [], "total": 0}
+
+    @pytest.mark.parametrize("field", ["start_date", "end_date"])
+    def test_list_tasks_invalid_date_raises_error(self, field: str) -> None:
+        """Test list_tasks rejects a malformed date before calling the API."""
+        from mcp.server import MCPServer
+        from taskdog_mcp.tools import task_crud
+
+        client = create_mock_client()
+        mcp = MCPServer("test")
+        task_crud.register_tools(mcp, client)
+
+        list_tasks_fn = mcp._tool_manager._tools["list_tasks"].fn
+
+        with pytest.raises(ValueError, match=f"Invalid datetime format for '{field}'"):
+            list_tasks_fn(**{field: "next week"})
+        client.list_tasks.assert_not_called()
 
     def test_get_task_returns_full_details(self) -> None:
         """Test get_task tool returns full task details including notes."""
@@ -798,6 +858,183 @@ class TestTaskLifecycleTools:
 
         with pytest.raises(ValueError, match="actual_duration must be greater than 0"):
             fix_fn(task_id=1, actual_duration=invalid_duration)
+
+
+def _register_bulk_tools(client: MagicMock) -> dict[str, Any]:
+    """Register the bulk tools and return their callables by name."""
+    from mcp.server import MCPServer
+    from taskdog_mcp.tools import task_bulk
+
+    mcp = MCPServer("test")
+    task_bulk.register_tools(mcp, client)
+    return {name: tool.fn for name, tool in mcp._tool_manager._tools.items()}
+
+
+class TestTaskBulkTools:
+    """Test bulk task MCP tools."""
+
+    def test_get_tasks_returns_found_tasks_and_missing_ids(self) -> None:
+        """Test get_tasks batches the lookup and reports unknown IDs."""
+        client = create_mock_client()
+        client.get_tasks_by_ids.return_value = TaskListOutput(
+            tasks=[
+                create_mock_task_row(task_id=3, name="Task 3"),
+                create_mock_task_row(task_id=1, name="Task 1"),
+            ],
+            total_count=2,
+            filtered_count=2,
+        )
+
+        result = _register_bulk_tools(client)["get_tasks"](task_ids=[3, 99, 1, 99])
+
+        client.get_tasks_by_ids.assert_called_once_with([3, 99, 1, 99])
+        assert [t["id"] for t in result["tasks"]] == [3, 1]
+        assert result["tasks"][0] == {
+            "id": 3,
+            "name": "Task 3",
+            "status": "PENDING",
+            "priority": 50,
+            "deadline": None,
+            "tags": ["test"],
+            "estimated_duration": 2.0,
+            "is_archived": False,
+        }
+        assert result["total"] == 2
+        assert result["missing_ids"] == [99]
+
+    @pytest.mark.parametrize(
+        ("tool_name", "client_method", "status", "verb"),
+        [
+            pytest.param(
+                "bulk_start_tasks", "bulk_start", "IN_PROGRESS", "Started", id="start"
+            ),
+            pytest.param(
+                "bulk_complete_tasks",
+                "bulk_complete",
+                "COMPLETED",
+                "Completed",
+                id="complete",
+            ),
+            pytest.param(
+                "bulk_pause_tasks", "bulk_pause", "PENDING", "Paused", id="pause"
+            ),
+            pytest.param(
+                "bulk_cancel_tasks", "bulk_cancel", "CANCELED", "Canceled", id="cancel"
+            ),
+            pytest.param(
+                "bulk_reopen_tasks", "bulk_reopen", "PENDING", "Reopened", id="reopen"
+            ),
+            pytest.param(
+                "bulk_restore_tasks",
+                "bulk_restore",
+                "PENDING",
+                "Restored",
+                id="restore",
+            ),
+        ],
+    )
+    def test_bulk_tools_make_one_call_and_report_each_task(
+        self, tool_name: str, client_method: str, status: str, verb: str
+    ) -> None:
+        """Test bulk tools issue a single request and keep per-task failures."""
+        client = create_mock_client()
+        getattr(client, client_method).return_value = BulkOperationOutput(
+            results=[
+                BulkTaskResultOutput(
+                    task_id=1,
+                    success=True,
+                    task=create_mock_task_operation_output(
+                        task_id=1, name="Task 1", status=TaskStatus(status)
+                    ),
+                    error=None,
+                ),
+                BulkTaskResultOutput(
+                    task_id=2, success=False, task=None, error="Task 2 not found"
+                ),
+            ]
+        )
+
+        result = _register_bulk_tools(client)[tool_name](task_ids=[1, 2])
+
+        getattr(client, client_method).assert_called_once_with([1, 2])
+        assert result["results"] == [
+            {
+                "task_id": 1,
+                "success": True,
+                "name": "Task 1",
+                "status": status,
+                "error": None,
+            },
+            {
+                "task_id": 2,
+                "success": False,
+                "name": None,
+                "status": None,
+                "error": "Task 2 not found",
+            },
+        ]
+        assert result["success_count"] == 1
+        assert result["failure_count"] == 1
+        assert result["message"] == f"{verb} 1 of 2 task(s)"
+
+    def test_bulk_delete_tasks_archives_by_default(self) -> None:
+        """Test bulk_delete_tasks soft-deletes unless hard is requested."""
+        client = create_mock_client()
+        client.bulk_archive.return_value = BulkOperationOutput(
+            results=[
+                BulkTaskResultOutput(
+                    task_id=1,
+                    success=True,
+                    task=create_mock_task_operation_output(task_id=1),
+                    error=None,
+                )
+            ]
+        )
+
+        result = _register_bulk_tools(client)["bulk_delete_tasks"](task_ids=[1])
+
+        client.bulk_archive.assert_called_once_with([1])
+        client.bulk_delete.assert_not_called()
+        assert result["message"] == "Archived 1 of 1 task(s)"
+
+    def test_bulk_delete_tasks_hard_deletes_permanently(self) -> None:
+        """Test bulk_delete_tasks with hard=True removes the tasks."""
+        client = create_mock_client()
+        client.bulk_delete.return_value = BulkOperationOutput(
+            results=[
+                BulkTaskResultOutput(task_id=1, success=True, task=None, error=None)
+            ]
+        )
+
+        result = _register_bulk_tools(client)["bulk_delete_tasks"](
+            task_ids=[1], hard=True
+        )
+
+        client.bulk_delete.assert_called_once_with([1])
+        client.bulk_archive.assert_not_called()
+        assert result["results"][0]["success"] is True
+        assert result["message"] == "Permanently deleted 1 of 1 task(s)"
+
+    @pytest.mark.parametrize(
+        "tool_name",
+        [
+            "get_tasks",
+            "bulk_start_tasks",
+            "bulk_complete_tasks",
+            "bulk_pause_tasks",
+            "bulk_cancel_tasks",
+            "bulk_reopen_tasks",
+            "bulk_delete_tasks",
+            "bulk_restore_tasks",
+        ],
+    )
+    def test_empty_task_ids_rejected(self, tool_name: str) -> None:
+        """Test every bulk tool refuses an empty ID list without calling the API."""
+        client = create_mock_client()
+
+        with pytest.raises(ValueError, match="task_ids must contain"):
+            _register_bulk_tools(client)[tool_name](task_ids=[])
+        assert client.method_calls == []
 
 
 class TestTaskQueryTools:
@@ -2085,3 +2322,29 @@ class TestParseIsoDatetime:
             match="Invalid datetime format for 'since': 'nope'",
         ):
             parse_iso_datetime("nope", "since")
+
+
+class TestParseIsoDate:
+    """Tests for the shared parse_iso_date serializer helper."""
+
+    @pytest.mark.parametrize(
+        "value", ["2025-12-11", "2025-12-11T09:30:00"], ids=["date", "datetime"]
+    )
+    def test_returns_calendar_date(self, value: str) -> None:
+        from taskdog_mcp.tools.serializers import parse_iso_date
+
+        assert parse_iso_date(value) == date(2025, 12, 11)
+
+    @pytest.mark.parametrize("value", [None, ""])
+    def test_returns_none_for_empty(self, value: str | None) -> None:
+        from taskdog_mcp.tools.serializers import parse_iso_date
+
+        assert parse_iso_date(value) is None
+
+    def test_invalid_includes_field_name(self) -> None:
+        from taskdog_mcp.tools.serializers import parse_iso_date
+
+        with pytest.raises(
+            ValueError, match="Invalid datetime format for 'start_date': 'nope'"
+        ):
+            parse_iso_date("nope", "start_date")

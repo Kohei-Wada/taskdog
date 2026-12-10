@@ -11,6 +11,10 @@ from taskdog_mcp.config.mcp_config_manager import (
     McpServerConfig,
 )
 
+from taskdog_core.application.dto.bulk_operation_output import (
+    BulkOperationOutput,
+    BulkTaskResultOutput,
+)
 from taskdog_core.domain.exceptions.task_exceptions import TaskNotFoundException
 
 
@@ -103,3 +107,32 @@ class TestToolErrorMessages:
         assert result.is_error
         assert isinstance(result.content[0], TextContent)
         assert "next friday" in result.content[0].text
+
+    async def test_bulk_tool_validation_message_is_returned(self) -> None:
+        result = await self._call_tool(
+            MagicMock(), "bulk_complete_tasks", {"task_ids": []}
+        )
+
+        assert result.is_error
+        assert isinstance(result.content[0], TextContent)
+        assert "task_ids must contain at least one task ID" in result.content[0].text
+
+    async def test_bulk_tool_reports_per_task_failures_without_error(self) -> None:
+        api_client = MagicMock()
+        api_client.bulk_complete.return_value = BulkOperationOutput(
+            results=[
+                BulkTaskResultOutput(
+                    task_id=7, success=False, task=None, error="Task 7 not found"
+                )
+            ]
+        )
+
+        result = await self._call_tool(
+            api_client, "bulk_complete_tasks", {"task_ids": [7]}
+        )
+
+        assert not result.is_error
+        api_client.bulk_complete.assert_called_once_with([7])
+        assert result.structured_content is not None
+        assert result.structured_content["failure_count"] == 1
+        assert result.structured_content["results"][0]["error"] == "Task 7 not found"

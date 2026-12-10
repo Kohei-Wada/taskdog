@@ -63,6 +63,7 @@ def create_mcp_server(config: McpConfig | None = None) -> MCPServer:
     # Register all tools
     from taskdog_mcp.tools import (
         task_audit,
+        task_bulk,
         task_crud,
         task_decomposition,
         task_lifecycle,
@@ -72,6 +73,7 @@ def create_mcp_server(config: McpConfig | None = None) -> MCPServer:
     )
 
     task_crud.register_tools(mcp, client)
+    task_bulk.register_tools(mcp, client)
     task_lifecycle.register_tools(mcp, client)
     task_query.register_tools(mcp, client)
     task_decomposition.register_tools(mcp, client)
