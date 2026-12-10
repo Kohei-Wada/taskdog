@@ -371,7 +371,7 @@ class TestAnalyticsRouter:
     def test_optimize_schedule_success(self, client, task_factory):
         """Test successful schedule optimization."""
         # Arrange - create tasks to optimize
-        task_factory.create(
+        task = task_factory.create(
             name="Task to Optimize",
             priority=1,
             estimated_duration=8.0,
@@ -395,6 +395,10 @@ class TestAnalyticsRouter:
         assert "failures" in data
         assert "message" in data
         assert data["summary"]["algorithm"] == "greedy"
+        assert data["scheduled"] == [
+            {"task_id": task.id, "task_name": "Task to Optimize"}
+        ]
+        assert sum(data["daily_allocations"].values()) == 8.0
 
     def test_optimize_schedule_with_required_fields(self, client, task_factory):
         """Test schedule optimization with required parameters."""
