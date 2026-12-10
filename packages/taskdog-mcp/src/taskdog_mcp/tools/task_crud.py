@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from taskdog_core.application.dto.update_task_input import CLEAR, ClearableField
 from taskdog_mcp.tools.serializers import (
     iso,
     parse_iso_datetime,
@@ -158,8 +159,12 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         is_fixed: bool | None = None,
         planned_start: str | None = None,
         planned_end: str | None = None,
+        clear: list[ClearableField] | None = None,
     ) -> dict[str, Any]:
         """Update an existing task.
+
+        Omitted or null arguments leave the field unchanged. To remove a value,
+        name the field in ``clear``.
 
         Args:
             task_id: ID of the task to update
@@ -171,24 +176,30 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             is_fixed: New fixed status
             planned_start: New planned start datetime in ISO format (e.g., '2025-12-11T09:00:00')
             planned_end: New planned end datetime in ISO format (e.g., '2025-12-11T17:00:00')
+            clear: Fields to remove (deadline, estimated_duration, planned_start,
+                planned_end); a field can't be both set and cleared
 
         Returns:
             Updated task data
         """
-        deadline_dt = parse_iso_datetime(deadline, "deadline")
-        planned_start_dt = parse_iso_datetime(planned_start, "planned_start")
-        planned_end_dt = parse_iso_datetime(planned_end, "planned_end")
+        values: dict[str, Any] = {
+            "deadline": parse_iso_datetime(deadline, "deadline"),
+            "estimated_duration": estimated_duration,
+            "planned_start": parse_iso_datetime(planned_start, "planned_start"),
+            "planned_end": parse_iso_datetime(planned_end, "planned_end"),
+        }
+        for field in clear or []:
+            if values[field] is not None:
+                raise ValueError(f"Cannot set and clear '{field}' in the same call")
+            values[field] = CLEAR
 
         result = client.update_task(
             task_id=task_id,
             name=name,
             priority=priority,
-            deadline=deadline_dt,
-            estimated_duration=estimated_duration,
             tags=tags,
             is_fixed=is_fixed,
-            planned_start=planned_start_dt,
-            planned_end=planned_end_dt,
+            **values,
         )
         # TaskUpdateOutput has .task (TaskOperationOutput) and .updated_fields
         task = result.task
