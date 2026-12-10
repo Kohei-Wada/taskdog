@@ -160,7 +160,8 @@ Once in the TUI (`taskdog tui`):
 - `i` - Show task details
 - `q` - Quit
 - `/` - Search
-- `S` - Change sort order
+- `S` - Show statistics
+- `Ctrl+P` → Sort - Change sort order
 
 ## Common Issues & Solutions
 

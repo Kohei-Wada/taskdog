@@ -273,7 +273,7 @@ class TestNoteCommand:
             )
 
             # Verify
-            assert result.exit_code == 0
+            assert result.exit_code == 1
             self.console_writer.validation_error.assert_called_once()
             error_msg = self.console_writer.validation_error.call_args[0][0]
             assert "multiple input sources" in error_msg
@@ -339,10 +339,11 @@ class TestNoteCommand:
         )
 
         # Verify
-        assert result.exit_code == 0
+        assert result.exit_code == 1
         self.console_writer.error.assert_called_once()
         error_args = self.console_writer.error.call_args[0]
         assert error_args[0] == "saving notes"
+        self.console_writer.success.assert_not_called()
 
     def test_task_not_found(self):
         """Test error when task doesn't exist."""
@@ -475,3 +476,20 @@ class TestNoteCommand:
             self.console_writer.empty_line.assert_called_once()
             self.console_writer.warning.assert_called_once_with("Editor interrupted")
             self.console_writer.error.assert_not_called()
+
+    def test_editor_error_exits_nonzero(self):
+        """Test that an editor-mode error makes the command exit 1."""
+        self.api_client.get_task_notes.return_value = ("", False)
+
+        def fail(**kwargs):
+            kwargs["on_error"]("finding editor", RuntimeError("No editor found"))
+
+        with (
+            patch("taskdog.cli.commands.note._read_content_from_source") as mock_read,
+            patch("taskdog.cli.commands.note.edit_task_note", side_effect=fail),
+        ):
+            mock_read.return_value = None
+            result = self.runner.invoke(note_command, ["1"], obj=self.cli_context)
+
+        assert result.exit_code == 1
+        self.console_writer.error.assert_called_once()
