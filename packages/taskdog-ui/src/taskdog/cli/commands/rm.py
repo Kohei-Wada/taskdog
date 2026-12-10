@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import click
 
+from taskdog.cli.error_handler import handle_task_errors
+
 if TYPE_CHECKING:
     from taskdog.cli.context import CliContext
     from taskdog.console.console_writer import ConsoleWriter
@@ -52,6 +54,7 @@ def _report_archive(
     help="Permanently delete the task(s) instead of archiving.",
 )
 @click.pass_context
+@handle_task_errors("removing tasks")
 def rm_command(ctx: click.Context, task_ids: tuple[int, ...], hard: bool) -> None:
     """Remove task(s).
 
