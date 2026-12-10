@@ -1,12 +1,36 @@
 """Validator for date/time fields."""
 
-from datetime import time
+import re
+from datetime import date, datetime, time, timedelta
 
 from dateutil import parser as dateutil_parser
 from dateutil.parser import ParserError
 from textual.validation import ValidationResult, Validator
 
 from taskdog_core.shared.constants.formats import DATETIME_FORMAT
+
+_RELATIVE_DAYS = {"yesterday": -1, "today": 0, "tomorrow": 1}
+_RELATIVE_DAY_PATTERN = re.compile(
+    r"^(yesterday|today|tomorrow)\b\s*(.*)$", re.IGNORECASE
+)
+
+
+def _parse_datetime(datetime_str: str) -> datetime:
+    """Parse with dateutil, resolving a leading today/tomorrow/yesterday.
+
+    dateutil's fuzzy mode silently drops these words, so "tomorrow 6pm"
+    would otherwise mean today at 18:00.
+    """
+    match = _RELATIVE_DAY_PATTERN.match(datetime_str)
+    if not match:
+        return dateutil_parser.parse(datetime_str, fuzzy=True)
+
+    offset = _RELATIVE_DAYS[match.group(1).lower()]
+    base = datetime.combine(date.today() + timedelta(days=offset), time())
+    rest = match.group(2)
+    if not rest:
+        return base
+    return dateutil_parser.parse(rest, default=base, fuzzy=True)
 
 
 class DateTimeValidator(Validator):
@@ -43,7 +67,7 @@ class DateTimeValidator(Validator):
 
         # Try to parse using dateutil
         try:
-            parsed_date = dateutil_parser.parse(datetime_str, fuzzy=True)
+            parsed_date = _parse_datetime(datetime_str)
 
             # If no time was provided and parsed time is midnight, apply default time
             if not has_time and parsed_date.hour == 0 and parsed_date.minute == 0:
@@ -75,7 +99,7 @@ class DateTimeValidator(Validator):
             return None
 
         has_time = ":" in datetime_str
-        parsed_date = dateutil_parser.parse(datetime_str, fuzzy=True)
+        parsed_date = _parse_datetime(datetime_str)
 
         if not has_time and parsed_date.hour == 0 and parsed_date.minute == 0:
             parsed_date = parsed_date.replace(
