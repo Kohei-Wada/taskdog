@@ -84,14 +84,15 @@ class OptimizeScheduleUseCase(UseCase[OptimizeScheduleInput, OptimizationOutput]
         if input_dto.task_ids:
             # Specific tasks requested: validate that all task IDs exist
             task_map = {t.id: t for t in all_tasks if t.id is not None}
-            missing_ids = [tid for tid in input_dto.task_ids if tid not in task_map]
+            requested_ids = list(dict.fromkeys(input_dto.task_ids))
+            missing_ids = [tid for tid in requested_ids if tid not in task_map]
             if missing_ids:
                 if len(missing_ids) == 1:
                     raise TaskNotFoundException(missing_ids[0])
                 raise TaskNotFoundException(
                     f"Tasks with IDs {', '.join(map(str, missing_ids))} not found"
                 )
-            target_tasks = [task_map[tid] for tid in input_dto.task_ids]
+            target_tasks = [task_map[tid] for tid in requested_ids]
         else:
             # All tasks are candidates
             target_tasks = all_tasks
