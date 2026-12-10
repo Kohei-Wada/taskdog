@@ -201,6 +201,19 @@ class TestCreateTaskUseCaseFieldValidation:
 
         assert self.repository.get_all() == []
 
+    def test_rejects_planned_end_before_planned_start(self):
+        input_dto = CreateTaskInput(
+            name="Backwards",
+            planned_start=FRIDAY,
+            planned_end=MONDAY,
+            estimated_duration=8,
+        )
+
+        with pytest.raises(TaskValidationError, match="planned_end"):
+            self.use_case.execute(input_dto)
+
+        assert self.repository.get_all() == []
+
     def test_accepts_future_datetime(self):
         future = datetime.now() + timedelta(days=1)
         input_dto = CreateTaskInput(name="Future", priority=1, deadline=future)
