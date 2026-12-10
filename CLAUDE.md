@@ -22,9 +22,9 @@ Five packages under `packages/`:
 
 - **Tasks**: SQLite at `$XDG_DATA_HOME/taskdog/tasks.db` (fallback `~/.local/share/taskdog/tasks.db`).
 - **Config**: optional TOML at `$XDG_CONFIG_HOME/taskdog/` (fallback `~/.config/taskdog/`):
-  - `core.toml` — `[time]`, `[region]`, `[storage]` (default_start/end_time, country, database_url, backend)
+  - `core.toml` — `[region]`, `[storage]` (country, database_url, backend)
   - `server.toml` — `[auth]` (enabled, api_keys)
-  - `cli.toml` — `[api]`, `[ui]`, `[notes]`, `[keybindings]` (base_url, api_key, theme)
+  - `cli.toml` — `[api]`, `[ui]`, `[notes]`, `[input_defaults]`, `[gantt]`, `[keybindings]` (base_url, api_key, theme)
   - `mcp.toml` — `[api]` (base_url, api_key)
 - **Priority**: Environment vars > CLI args > Config file > Defaults.
 - Server bind address via `taskdog-server --host --port`. CLI/TUI/MCP connection via `base_url` in `cli.toml` / `mcp.toml`, `TASKDOG_API_BASE_URL`, or `taskdog --base-url` (clients have no host/port setting). Access config via `ctx.obj.config` (CLI) or `context.config` (TUI).
@@ -90,7 +90,7 @@ Controllers instantiate use cases, build request DTOs, and apply config defaults
 - **TUI** (`tui/`): `app.py` (Textual main screen), `commands/` (Command Pattern: `@command_registry.register`, `TUICommandBase`, `StatusChangeCommandBase`, `CommandFactory`), `screens/`, `widgets/`, `forms/`, `state/` (`TUIState`), `services/` (`WebSocketHandler`, `EventHandlerRegistry`, `TaskUIManager`), `styles/` (TCSS).
 - **Console** (`console/`): `ConsoleWriter` abstraction, `RichConsoleWriter` implementation — all CLI output goes through it.
 - **Presentation** (`presenters/`, `view_models/`, `renderers/`): presenters convert DTOs → ViewModels; renderers (`RichTableRenderer`, `RichGanttRenderer`) format ViewModels for display. ViewModels are frozen data carriers; formatting happens in renderers.
-- Also: `exporters/`, `formatters/`, `utils/`, `services/`, `shared/click_types/` (`DateTimeWithDefault` appends 18:00:00 when only a date is given).
+- Also: `exporters/`, `formatters/`, `utils/`, `services/`, `shared/click_types/` (`FieldList` for `--fields`).
 
 ### Dependency Injection
 

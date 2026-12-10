@@ -92,13 +92,13 @@ def update_command(
 
     Examples:
         # Update multiple fields at once
-        taskdog update 5 --priority 3 --deadline 2025-10-15
+        taskdog update 5 --priority 3 --deadline "2027-10-15 18:00:00"
 
         # Rename a task
         taskdog update 10 --name "New task name"
 
         # Update deadline and estimated duration
-        taskdog update 7 --deadline 2025-10-20 --estimated-duration 4.0
+        taskdog update 7 --deadline "2027-10-20 18:00:00" --estimated-duration 4.0
     """
     ctx_obj: CliContext = ctx.obj
     console_writer = ctx_obj.console_writer
