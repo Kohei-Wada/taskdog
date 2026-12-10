@@ -62,3 +62,22 @@ class DateTimeValidator(FieldValidator):
                 f"Cannot set {self.field_name} to past date: {value.isoformat()}. "
                 f"Tasks that haven't started must have future dates."
             )
+
+
+def validate_planned_period(
+    planned_start: datetime | None, planned_end: datetime | None
+) -> None:
+    """Reject a planned period whose end comes before its start.
+
+    Raises:
+        TaskValidationError: If both are set and planned_end < planned_start
+    """
+    if (
+        planned_start is not None
+        and planned_end is not None
+        and planned_end < planned_start
+    ):
+        raise TaskValidationError(
+            f"planned_end ({planned_end.isoformat()}) cannot be before "
+            f"planned_start ({planned_start.isoformat()})"
+        )
