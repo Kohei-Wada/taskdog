@@ -44,7 +44,7 @@ def _validate_name(
 )
 @click.option(
     "--status",
-    type=click.Choice([e.value for e in TaskStatus]),
+    type=click.Choice([e.value for e in TaskStatus], case_sensitive=False),
     default=None,
     help="New status",
 )
