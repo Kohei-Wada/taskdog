@@ -29,6 +29,7 @@ from taskdog_server.api.models.responses import (
     OptimizationSummary,
     PriorityDistribution,
     RescheduleStatisticsData,
+    ScheduledTask,
     SchedulingFailure,
     StatisticsResponse,
     TagStatisticsItem,
@@ -399,6 +400,11 @@ def optimize_schedule(
             algorithm=request.algorithm,
         ),
         failures=failures,
+        scheduled=[
+            ScheduledTask(task_id=t.id, task_name=t.name)
+            for t in result.successful_tasks
+        ],
+        daily_allocations=result.daily_allocations,
         message=message,
     )
 
