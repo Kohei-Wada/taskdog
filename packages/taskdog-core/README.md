@@ -71,12 +71,9 @@ Controllers (orchestration layer)
 
 ```python
 from taskdog_core.domain.entities.task import Task, TaskStatus
-from taskdog_core.infrastructure.persistence.database.sqlite_task_repository import (
-    SqliteTaskRepository,
-)
+from taskdog_core.infrastructure.persistence.database.sqlite_task_repository import SqliteTaskRepository
 from taskdog_core.controllers.task_crud_controller import TaskCrudController
 from taskdog_core.infrastructure.config.config_manager import ConfigManager
-
 # Setup
 repository = SqliteTaskRepository("sqlite:///tasks.db")
 config = ConfigManager()
@@ -86,7 +83,6 @@ crud_controller = TaskCrudController(repository, config)
 
 # Create a task
 from taskdog_core.application.dto.task_request import CreateTaskRequest
-
 request = CreateTaskRequest(name="My Task", priority=100)
 task = crud_controller.create_task(request)
 ```
