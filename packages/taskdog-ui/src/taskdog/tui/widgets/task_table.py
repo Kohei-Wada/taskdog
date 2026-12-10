@@ -275,6 +275,7 @@ class TaskTable(DataTable, TUIWidget, ViNavigationMixin):  # type: ignore[type-a
                                  Set to True for periodic updates to avoid scroll stuttering.
         """
         current_row = self.cursor_row
+        current_task_id = self.get_selected_task_id()
         # Save scroll position before refresh (both vertical and horizontal)
         # Note: scroll_y/scroll_x types from DataTable base class (type: ignore needed)
         saved_scroll_y: float | None = (
@@ -284,11 +285,20 @@ class TaskTable(DataTable, TUIWidget, ViNavigationMixin):  # type: ignore[type-a
             self.scroll_x if keep_scroll_position else None  # type: ignore[has-type]
         )
 
+        loaded_ids = {vm.id for vm in self.tui_state.viewmodels_cache}
+        self._selected_task_ids &= loaded_ids
         self._render_tasks(self.tui_state.filtered_viewmodels)
 
-        # Always restore cursor position if still valid
-        if 0 <= current_row < len(self._viewmodel_map):
-            self.move_cursor(row=current_row)
+        target_row = next(
+            (
+                row
+                for row, vm in self._viewmodel_map.items()
+                if vm.id == current_task_id
+            ),
+            min(current_row, len(self._viewmodel_map) - 1),
+        )
+        if target_row >= 0:
+            self.move_cursor(row=target_row)
 
             # Restore scroll position to prevent stuttering
             if saved_scroll_y is not None:
@@ -404,14 +414,16 @@ class TaskTable(DataTable, TUIWidget, ViNavigationMixin):  # type: ignore[type-a
     def get_selected_task_ids(self) -> list[int]:
         """Get all selected task IDs for batch operations.
 
-        If no tasks are selected, returns current cursor position task ID.
+        Only selections visible under the current filter count. If none are,
+        returns current cursor position task ID.
         This maintains backward compatibility with single-task operations.
 
         Returns:
             List of selected task IDs, or [current_task_id] if none selected
         """
-        if self._selected_task_ids:
-            return sorted(self._selected_task_ids)
+        visible_selected = self.get_explicitly_selected_task_ids()
+        if visible_selected:
+            return visible_selected
 
         # Fall back to single selection (cursor position)
         task_id = self.get_selected_task_id()
@@ -425,10 +437,13 @@ class TaskTable(DataTable, TUIWidget, ViNavigationMixin):  # type: ignore[type-a
         Use this when you need to distinguish between "no selection" and
         "single task selected".
 
+        Selections hidden by the current filter are excluded.
+
         Returns:
             List of explicitly selected task IDs, or empty list if none selected
         """
-        return sorted(self._selected_task_ids) if self._selected_task_ids else []
+        visible_ids = {vm.id for vm in self._viewmodel_map.values()}
+        return sorted(self._selected_task_ids & visible_ids)
 
     def refresh_elapsed_only(self) -> None:
         """Update only the elapsed column for IN_PROGRESS tasks."""
