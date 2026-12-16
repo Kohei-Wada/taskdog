@@ -6,6 +6,7 @@ MCP (Model Context Protocol) server for Taskdog, enabling Claude Desktop and oth
 
 - **Task Management**: Create, read, update, delete tasks via natural language
 - **Task Lifecycle**: Start, complete, pause, cancel, reopen tasks
+- **Bulk Operations**: Read or change many tasks in a single request
 - **Task Decomposition**: AI-assisted breakdown of large tasks into subtasks
 - **Queries**: Get statistics, executable tasks, tag statistics
 
@@ -76,7 +77,7 @@ Or with uv (for development):
 
 ### Task CRUD
 
-- `list_tasks` - List tasks with filtering
+- `list_tasks` - List tasks with filtering (status, tags, date range)
 - `get_task` - Get task details
 - `create_task` - Create a new task
 - `update_task` - Update task fields
@@ -90,6 +91,22 @@ Or with uv (for development):
 - `pause_task` - Pause a task
 - `cancel_task` - Cancel a task
 - `reopen_task` - Reopen a completed/canceled task
+
+### Bulk Operations
+
+Each call is a single HTTP request however many tasks it covers, and each
+change sends one WebSocket broadcast instead of one per task. A task that
+fails (e.g. one that is already completed) is reported in the per-task
+results without stopping the others.
+
+- `get_tasks` - Get several tasks by ID
+- `bulk_start_tasks` - Start several tasks
+- `bulk_complete_tasks` - Complete several tasks
+- `bulk_pause_tasks` - Pause several tasks
+- `bulk_cancel_tasks` - Cancel several tasks
+- `bulk_reopen_tasks` - Reopen several tasks
+- `bulk_delete_tasks` - Archive several tasks (or delete them permanently with `hard`)
+- `bulk_restore_tasks` - Restore several archived tasks
 
 ### Queries
 
@@ -114,6 +131,8 @@ Ask Claude Desktop:
 - "Create a task to write unit tests for the API"
 - "Start task 42"
 - "Complete task 42"
+- "Complete tasks 42, 43 and 44"
+- "Which tasks are scheduled or due between December 1 and December 7?"
 - "Decompose task 123 into smaller subtasks for implementing the login feature"
 - "What tasks can you execute for me?"
 
