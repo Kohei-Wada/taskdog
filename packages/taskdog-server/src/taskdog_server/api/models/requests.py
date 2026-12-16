@@ -1,6 +1,5 @@
 """Pydantic request models for FastAPI endpoints."""
 
-from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -11,6 +10,7 @@ from taskdog_core.shared.constants import MAX_TASK_NAME_LENGTH
 from taskdog_server.api.validators import (
     MAX_NOTES_LENGTH,
     MAX_TASK_IDS_PER_REQUEST,
+    LocalDatetime,
 )
 from taskdog_server.api.validators import validate_algorithm as _validate_algorithm
 from taskdog_server.api.validators import validate_tags as _validate_tags
@@ -25,9 +25,11 @@ class CreateTaskRequest(BaseModel):
     priority: int | None = Field(
         None, gt=0, description="Task priority (higher = more important)"
     )
-    planned_start: datetime | None = Field(None, description="Planned start datetime")
-    planned_end: datetime | None = Field(None, description="Planned end datetime")
-    deadline: datetime | None = Field(None, description="Task deadline")
+    planned_start: LocalDatetime | None = Field(
+        None, description="Planned start datetime"
+    )
+    planned_end: LocalDatetime | None = Field(None, description="Planned end datetime")
+    deadline: LocalDatetime | None = Field(None, description="Task deadline")
     estimated_duration: float | None = Field(
         None, gt=0, description="Estimated duration in hours"
     )
@@ -56,13 +58,15 @@ class UpdateTaskRequest(BaseModel):
     )
     priority: int | None = Field(None, gt=0, description="New priority")
     status: TaskStatus | None = Field(None, description="New status")
-    planned_start: datetime | None = Field(
+    planned_start: LocalDatetime | None = Field(
         None, description="New planned start (null to clear)"
     )
-    planned_end: datetime | None = Field(
+    planned_end: LocalDatetime | None = Field(
         None, description="New planned end (null to clear)"
     )
-    deadline: datetime | None = Field(None, description="New deadline (null to clear)")
+    deadline: LocalDatetime | None = Field(
+        None, description="New deadline (null to clear)"
+    )
     estimated_duration: float | None = Field(
         None, gt=0, description="New estimated duration (null to clear)"
     )
@@ -122,10 +126,10 @@ class FixActualTimesRequest(BaseModel):
     after the fact, for historical accuracy. Past dates are allowed.
     """
 
-    actual_start: datetime | None = Field(
+    actual_start: LocalDatetime | None = Field(
         None, description="New actual start datetime (null to clear)"
     )
-    actual_end: datetime | None = Field(
+    actual_end: LocalDatetime | None = Field(
         None, description="New actual end datetime (null to clear)"
     )
     actual_duration: float | None = Field(
@@ -192,7 +196,9 @@ class OptimizeScheduleRequest(BaseModel):
     algorithm: str = Field(
         ..., description="Algorithm name (e.g., 'greedy', 'balanced')"
     )
-    start_date: datetime | None = Field(None, description="Optimization start date")
+    start_date: LocalDatetime | None = Field(
+        None, description="Optimization start date"
+    )
     max_hours_per_day: float = Field(
         ..., gt=0, le=24, description="Maximum hours per day (required)"
     )

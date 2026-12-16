@@ -1,5 +1,10 @@
 """Shared validators for Pydantic request models."""
 
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import AfterValidator
+
 from taskdog_core.application.services.optimization.strategy_factory import (
     StrategyFactory,
 )
@@ -10,6 +15,25 @@ from taskdog_core.shared.constants import MAX_TAG_LENGTH, MAX_TAGS_PER_TASK
 MAX_TASK_IDS_PER_REQUEST = 1000
 MAX_NOTES_LENGTH = 1_000_000
 MAX_TAG_FILTERS = 100
+
+
+def to_local_naive(value: datetime) -> datetime:
+    """Convert an offset-aware datetime to the server's naive local time.
+
+    Naive values are already local and are returned unchanged.
+
+    Raises:
+        ValueError: If the converted datetime is out of the supported range
+    """
+    if value.utcoffset() is None:
+        return value
+    try:
+        return value.astimezone().replace(tzinfo=None)
+    except OverflowError as e:
+        raise ValueError(f"Datetime out of range: {value.isoformat()}") from e
+
+
+LocalDatetime = Annotated[datetime, AfterValidator(to_local_naive)]
 
 
 def validate_tags(tags: list[str]) -> list[str]:
