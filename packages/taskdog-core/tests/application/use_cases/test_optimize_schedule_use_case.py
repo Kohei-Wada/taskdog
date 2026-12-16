@@ -28,7 +28,9 @@ class TestOptimizeScheduleUseCase:
     def setup(self, repository):
         """Initialize use cases for each test."""
         self.repository = repository
-        self.create_use_case = CreateTaskUseCase(self.repository)
+        self.create_use_case = CreateTaskUseCase(
+            self.repository, FakeTimeProvider(datetime.now())
+        )
         self.optimize_use_case = OptimizeScheduleUseCase(self.repository)
 
     def test_optimize_single_task(self):
