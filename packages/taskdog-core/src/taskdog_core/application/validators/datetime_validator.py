@@ -7,25 +7,29 @@ from taskdog_core.application.validators.field_validator import FieldValidator
 from taskdog_core.domain.entities.task import Task
 from taskdog_core.domain.exceptions.task_exceptions import TaskValidationError
 from taskdog_core.domain.repositories.task_repository import TaskRepository
+from taskdog_core.domain.services.time_provider import ITimeProvider
 
 
 class DateTimeValidator(FieldValidator):
     """Validator for datetime fields (deadline, planned_start, planned_end).
 
     Business Rules:
+        - Values must be naive local datetimes, like every datetime in core
         - Future dates are always allowed
         - Past dates are allowed only if task has already started (has actual_start)
         - This allows fixing/updating already-started tasks while preventing
           nonsensical schedules for new tasks
     """
 
-    def __init__(self, field_name: str):
+    def __init__(self, field_name: str, time_provider: ITimeProvider):
         """Initialize validator.
 
         Args:
             field_name: Name of the datetime field being validated
+            time_provider: Provider for the current time
         """
         self.field_name = field_name
+        self._time_provider = time_provider
 
     def validate(self, value: Any, task: Task, repository: TaskRepository) -> None:
         """Validate datetime field value.
@@ -36,7 +40,8 @@ class DateTimeValidator(FieldValidator):
             repository: Repository for data access (unused)
 
         Raises:
-            TaskValidationError: If datetime is in the past and task hasn't started
+            TaskValidationError: If the datetime carries a timezone offset, or is
+                in the past and the task hasn't started
         """
         # Skip validation if value is None (clearing the field)
         if value is None:
@@ -49,8 +54,13 @@ class DateTimeValidator(FieldValidator):
                 f"Expected datetime object"
             )
 
-        # Get current time
-        now = datetime.now()
+        if value.utcoffset() is not None:
+            raise TaskValidationError(
+                f"Invalid datetime for {self.field_name}: {value.isoformat()}. "
+                f"Expected a local datetime without a timezone offset"
+            )
+
+        now = self._time_provider.now()
 
         # Allow past dates if task has already started
         if task.actual_start is not None:
