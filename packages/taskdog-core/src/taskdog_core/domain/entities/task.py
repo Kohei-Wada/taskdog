@@ -42,6 +42,7 @@ class Task:
         is_fixed: Whether this task is fixed (cannot be moved by optimizer)
         tags: List of tags for categorization and filtering (non-empty, unique)
         is_archived: Whether this task is archived (soft deleted)
+        version: Optimistic locking version number (starts at 1, incremented on update)
 
     Design Notes:
         Archive Implementation (2025-10-31):
@@ -75,6 +76,8 @@ class Task:
     tags: list[str] = field(default_factory=list)
     # Archive flag: True = soft deleted, preserves original status
     is_archived: bool = False
+    # Optimistic locking version
+    version: int = 1
 
     def __post_init__(self) -> None:
         """Validate entity invariants after initialization.
@@ -85,6 +88,7 @@ class Task:
         - Estimated duration (if provided) is a positive number
         - Actual duration (if provided) is a positive number
         - Tags are non-empty strings and unique
+        - Version is at least 1
 
         Raises:
             TaskValidationError: If any invariant is violated
@@ -93,6 +97,7 @@ class Task:
         self._validate_priority()
         self._validate_durations()
         self._validate_tags()
+        self._validate_version()
 
     def _validate_name(self) -> None:
         """Validate task name is non-empty and within length limit."""
@@ -130,6 +135,11 @@ class Task:
                 )
         if len(self.tags) != len(set(self.tags)):
             raise TaskValidationError("Tags must be unique")
+
+    def _validate_version(self) -> None:
+        """Validate optimistic locking version is at least 1."""
+        if self.version < 1:
+            raise TaskValidationError("Version must be at least 1")
 
     @property
     def actual_duration_hours(self) -> float | None:

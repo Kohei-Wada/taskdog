@@ -151,6 +151,7 @@ class TaskdogApiClient:
         estimated_duration: float | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
+        expected_version: int | None = None,
     ) -> TaskUpdateOutput:
         """Update task fields."""
         return self._tasks.update_task(
@@ -164,6 +165,7 @@ class TaskdogApiClient:
             estimated_duration,
             is_fixed,
             tags,
+            expected_version,
         )
 
     def archive_task(self, task_id: int) -> TaskOperationOutput:

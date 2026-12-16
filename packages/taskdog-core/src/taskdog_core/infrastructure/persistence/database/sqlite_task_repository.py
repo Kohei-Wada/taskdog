@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 
 from taskdog_core.domain.entities.task import Task, TaskStatus
 from taskdog_core.domain.exceptions.tag_exceptions import TagNotFoundException
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 from taskdog_core.domain.repositories.task_repository import TaskRepository
 from taskdog_core.infrastructure.persistence.database.base_repository import (
     SqliteBaseRepository,
@@ -273,6 +274,12 @@ class SqliteTaskRepository(SqliteBaseRepository, TaskRepository):
             return
 
         with self.Session() as session:
+            # Acquire SQLite write lock up-front so concurrent writers serialize
+            # on busy_timeout instead of failing with SQLITE_BUSY when upgrading
+            # a deferred read snapshot to a write transaction.
+            if self.engine.dialect.name == "sqlite":
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+
             insert_builder, tag_builder, allocation_builder = self._create_builders(
                 session
             )
@@ -287,6 +294,7 @@ class SqliteTaskRepository(SqliteBaseRepository, TaskRepository):
                 stmt = select(TaskModel).where(TaskModel.id.in_(existing_ids))  # type: ignore[attr-defined]
                 existing_models = {m.id: m for m in session.scalars(stmt).all()}
 
+            updated_tasks: list[Task] = []
             for task in tasks:
                 # Check for existing task only if task has an ID
                 existing_model = (
@@ -294,9 +302,12 @@ class SqliteTaskRepository(SqliteBaseRepository, TaskRepository):
                 )
 
                 if existing_model:
-                    # Update existing task
+                    # Update existing task with optimistic locking
                     update_builder.update_task(existing_model, task)
+                    updated_tasks.append(task)
                 else:
+                    if task.id is not None and task.version > 1:
+                        raise ConflictError(task.id, task.version)
                     # Insert new task
                     existing_model = insert_builder.insert_task(task)
 
@@ -309,6 +320,9 @@ class SqliteTaskRepository(SqliteBaseRepository, TaskRepository):
                 )
 
             session.commit()
+
+            for task in updated_tasks:
+                task.version += 1
 
     def delete(self, task_id: int) -> None:
         """Delete a task by its ID.

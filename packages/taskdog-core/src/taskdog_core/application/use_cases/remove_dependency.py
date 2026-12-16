@@ -31,6 +31,10 @@ class RemoveDependencyUseCase(UseCase[RemoveDependencyInput, TaskOperationOutput
             TaskNotFoundException: If task doesn't exist
             TaskValidationError: If dependency doesn't exist on task
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: RemoveDependencyInput) -> TaskOperationOutput:
+        """Read, validate, remove dependency, and save once."""
         # Get task
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
 

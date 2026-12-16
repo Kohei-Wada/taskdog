@@ -81,6 +81,7 @@ class TaskRowDto(BaseModel):
     is_finished: bool
     created_at: datetime
     updated_at: datetime
+    version: int = 1
     has_notes: bool = False
 
     @classmethod
@@ -119,6 +120,7 @@ class TaskRowDto(BaseModel):
             is_finished=task.is_finished,
             created_at=task.created_at,
             updated_at=task.updated_at,
+            version=task.version,
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -157,6 +159,7 @@ class TaskDetailDto(BaseModel):
     is_archived: bool
     created_at: datetime
     updated_at: datetime
+    version: int = 1
 
     # Computed properties from Task entity
     actual_duration_hours: float | None
@@ -201,6 +204,7 @@ class TaskDetailDto(BaseModel):
             is_archived=task.is_archived,
             created_at=task.created_at,
             updated_at=task.updated_at,
+            version=task.version,
             actual_duration_hours=task.actual_duration_hours,
             is_active=task.is_active,
             is_finished=task.is_finished,
