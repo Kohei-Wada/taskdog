@@ -44,6 +44,14 @@ class TestTaskDatetimes:
         assert response.status_code == 200
         assert client.get(f"/api/v1/tasks/{task_id}").json()[field] == LOCAL
 
+    def test_clear_after_offset_value(self, client, task_id, field):
+        client.patch(f"/api/v1/tasks/{task_id}", json={field: AWARE})
+
+        response = client.patch(f"/api/v1/tasks/{task_id}", json={field: None})
+
+        assert response.status_code == 200
+        assert client.get(f"/api/v1/tasks/{task_id}").json()[field] is None
+
     def test_naive_value_is_unchanged(self, client, field):
         response = client.post(
             "/api/v1/tasks", json={"name": "Task", "priority": 1, field: LOCAL}

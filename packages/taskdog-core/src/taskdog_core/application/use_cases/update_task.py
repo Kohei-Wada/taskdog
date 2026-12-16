@@ -1,9 +1,10 @@
 """Use case for updating a task."""
 
 from dataclasses import replace
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from taskdog_core.application.dto.update_task_input import UpdateTaskInput
+from taskdog_core.application.dto.update_task_input import Clear, UpdateTaskInput
 from taskdog_core.application.dto.update_task_output import TaskUpdateOutput
 from taskdog_core.application.queries.workload._strategies import ActualScheduleStrategy
 from taskdog_core.application.services.task_status_service import TaskStatusService
@@ -20,6 +21,14 @@ from taskdog_core.domain.repositories.task_repository import TaskRepository
 if TYPE_CHECKING:
     from taskdog_core.domain.services.holiday_checker import IHolidayChecker
     from taskdog_core.domain.services.time_provider import ITimeProvider
+
+
+def _effective(
+    value: datetime | Clear | None, current: datetime | None
+) -> datetime | None:
+    if isinstance(value, Clear):
+        return None
+    return value if value is not None else current
 
 
 class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
@@ -97,12 +106,15 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
 
         if input_dto.planned_start is not None or input_dto.planned_end is not None:
             validate_planned_period(
-                input_dto.planned_start or task.planned_start,
-                input_dto.planned_end or task.planned_end,
+                _effective(input_dto.planned_start, task.planned_start),
+                _effective(input_dto.planned_end, task.planned_end),
             )
 
         for field_name, value in field_mapping.items():
-            if value is not None:
+            if isinstance(value, Clear):
+                setattr(task, field_name, None)
+                updated_fields.append(field_name)
+            elif value is not None:
                 # Validate field if validator exists
                 self.validator_registry.validate_field(field_name, value, task)
                 setattr(task, field_name, value)
