@@ -36,8 +36,13 @@ class TestGetAuthenticatedClient:
                 "sk-wrong-key",
                 "Invalid API key",
             ),
+            (
+                (ApiKeyEntry(name="test", key="sk-valid-key"),),
+                "sk-\u00e9t\u00e9",
+                "Invalid API key",
+            ),
         ],
-        ids=["no_keys_configured", "missing_key", "invalid_key"],
+        ids=["no_keys_configured", "missing_key", "invalid_key", "non_ascii_key"],
     )
     def test_auth_enabled_raises_401(self, api_keys, api_key, expected_detail) -> None:
         """When auth is enabled and authentication fails, raise 401."""

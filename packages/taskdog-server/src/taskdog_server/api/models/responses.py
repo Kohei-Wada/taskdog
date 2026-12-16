@@ -367,6 +367,7 @@ class TagStatisticsResponse(BaseModel):
 
     tags: list[TagStatisticsItem]
     total_tags: int
+    total_tagged_tasks: int
 
 
 class SchedulingFailure(BaseModel):
