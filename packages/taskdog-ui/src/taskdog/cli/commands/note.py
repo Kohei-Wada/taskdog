@@ -71,6 +71,9 @@ def _save_content_directly(
         append: Whether to append to existing notes
         api_client: API client
         console_writer: Console writer
+
+    Raises:
+        click.exceptions.Exit: If saving the notes fails
     """
     if append:
         existing_content, has_notes = api_client.get_task_notes(task_id)
@@ -89,6 +92,7 @@ def _save_content_directly(
         console_writer.success(f"Notes saved for task #{task_id}")
     except Exception as e:
         console_writer.error("saving notes", e)
+        raise click.exceptions.Exit(1) from e
 
 
 @click.command(
@@ -142,7 +146,7 @@ def note_command(
         console_writer.validation_error(
             "Cannot specify multiple input sources (--content, --file). Choose only one."
         )
-        return
+        ctx.exit(1)
 
     # Get task from API
     task = api_client.get_task_by_id(task_id).task
@@ -159,12 +163,16 @@ def note_command(
     def on_success(name: str, tid: int) -> None:
         console_writer.success(f"Notes saved for task #{tid}")
 
+    failed = False
+
     def on_error(action: str, e: Exception) -> None:
+        nonlocal failed
         if isinstance(e, EditorInterruptedError):
             console_writer.empty_line()
             console_writer.warning("Editor interrupted")
         else:
             console_writer.error(action, e)
+            failed = True
 
     edit_task_note(
         task=task,
@@ -173,3 +181,5 @@ def note_command(
         on_error=on_error,
         config=ctx_obj.config,
     )
+    if failed:
+        ctx.exit(1)

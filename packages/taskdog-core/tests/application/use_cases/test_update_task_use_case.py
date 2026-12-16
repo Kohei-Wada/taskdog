@@ -7,7 +7,10 @@ import pytest
 from taskdog_core.application.dto.update_task_input import UpdateTaskInput
 from taskdog_core.application.use_cases.update_task import UpdateTaskUseCase
 from taskdog_core.domain.entities.task import TaskStatus
-from taskdog_core.domain.exceptions.task_exceptions import TaskNotFoundException
+from taskdog_core.domain.exceptions.task_exceptions import (
+    TaskNotFoundException,
+    TaskValidationError,
+)
 from tests.helpers.time_provider import FakeTimeProvider
 
 
@@ -265,7 +268,7 @@ class TestUpdateTaskUseCase:
         end_date = (base_date + timedelta(days=2)).replace(
             hour=18, minute=0, second=0, microsecond=0
         )
-        new_start = (base_date + timedelta(days=4)).replace(
+        new_start = (base_date + timedelta(days=1)).replace(
             hour=9, minute=0, second=0, microsecond=0
         )
 
@@ -327,6 +330,36 @@ class TestUpdateTaskUseCase:
         assert "daily_allocations" in result.updated_fields
         assert result.task.planned_end == new_end
 
+    @pytest.mark.parametrize(
+        ("update", "description"),
+        [
+            ({"planned_end": -1}, "end moved before the stored start"),
+            ({"planned_start": 3}, "start moved after the stored end"),
+            ({"planned_start": 5, "planned_end": 4}, "both set, end first"),
+        ],
+    )
+    def test_execute_rejects_planned_end_before_planned_start(
+        self, update, description
+    ):
+        base = (datetime.now() + timedelta(days=30)).replace(
+            hour=9, minute=0, second=0, microsecond=0
+        )
+        task = self.repository.create(
+            name="Scheduled",
+            priority=1,
+            planned_start=base,
+            planned_end=base + timedelta(days=2),
+            estimated_duration=8,
+        )
+        kwargs = {k: base + timedelta(days=v) for k, v in update.items()}
+
+        with pytest.raises(TaskValidationError, match="planned_end"):
+            self.use_case.execute(UpdateTaskInput(task_id=task.id, **kwargs))
+
+        persisted = self.repository.get_by_id(task.id)
+        assert persisted.planned_start == base  # type: ignore[union-attr]
+        assert persisted.planned_end == base + timedelta(days=2)  # type: ignore[union-attr]
+
     def test_execute_clears_daily_allocations_when_updating_both_planned_dates(self):
         """Test that daily_allocations is cleared when both planned dates are updated."""
         # Use dynamic future dates to avoid test failures as time passes
@@ -379,7 +412,7 @@ class TestUpdateTaskUseCase:
         end_date = (base_date + timedelta(days=2)).replace(
             hour=18, minute=0, second=0, microsecond=0
         )
-        new_start = (base_date + timedelta(days=4)).replace(
+        new_start = (base_date + timedelta(days=1)).replace(
             hour=9, minute=0, second=0, microsecond=0
         )
 

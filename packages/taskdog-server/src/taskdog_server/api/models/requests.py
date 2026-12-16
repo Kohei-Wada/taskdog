@@ -10,6 +10,7 @@ from taskdog_server.api.validators import (
     MAX_NOTES_LENGTH,
     MAX_TASK_IDS_PER_REQUEST,
 )
+from taskdog_server.api.validators import validate_algorithm as _validate_algorithm
 from taskdog_server.api.validators import validate_tags as _validate_tags
 
 
@@ -180,6 +181,12 @@ class OptimizeScheduleRequest(BaseModel):
         False,
         description="If True, schedule tasks on weekends and holidays too (default: False)",
     )
+
+    @field_validator("algorithm")
+    @classmethod
+    def validate_algorithm(cls, v: str) -> str:
+        """Validate the algorithm is a registered optimization strategy."""
+        return _validate_algorithm(v)
 
 
 class UpdateNotesRequest(BaseModel):

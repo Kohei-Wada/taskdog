@@ -13,7 +13,6 @@ from taskdog.tui.app import TaskdogTUI, resolve_keymap
 
 def _make_app(keybindings: dict[str, str]) -> TaskdogTUI:
     api_client = MagicMock()
-    api_client.client_id = "test"
     websocket_client = MagicMock()
     websocket_client.connect = AsyncMock()
     websocket_client.disconnect = AsyncMock()

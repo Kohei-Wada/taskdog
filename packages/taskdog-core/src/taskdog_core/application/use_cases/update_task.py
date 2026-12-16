@@ -8,6 +8,9 @@ from taskdog_core.application.dto.update_task_output import TaskUpdateOutput
 from taskdog_core.application.queries.workload._strategies import ActualScheduleStrategy
 from taskdog_core.application.services.task_status_service import TaskStatusService
 from taskdog_core.application.use_cases.base import UseCase
+from taskdog_core.application.validators.datetime_validator import (
+    validate_planned_period,
+)
 from taskdog_core.application.validators.validator_registry import (
     TaskFieldValidatorRegistry,
 )
@@ -91,6 +94,12 @@ class UpdateTaskUseCase(UseCase[UpdateTaskInput, TaskUpdateOutput]):
             "is_fixed": input_dto.is_fixed,
             "tags": input_dto.tags,
         }
+
+        if input_dto.planned_start is not None or input_dto.planned_end is not None:
+            validate_planned_period(
+                input_dto.planned_start or task.planned_start,
+                input_dto.planned_end or task.planned_end,
+            )
 
         for field_name, value in field_mapping.items():
             if value is not None:

@@ -7,10 +7,10 @@ Complete reference for all Taskdog CLI commands.
 ### add - Create a new task
 
 ```bash
-taskdog add "Task name" [-p PRIORITY] [--fixed] [-d DEP_ID] [-t TAG]
+taskdog add "Task name" [-p PRIORITY] [--fixed] [-d DEP_ID] [-t TAG] [-D DEADLINE] [-e HOURS] [-s START] [-E END]
 ```
 
-Create a new task with optional priority, dependencies, and tags. Multiple `-d` and `-t` flags are allowed.
+Create a new task with optional priority, dependencies, tags, deadline, estimate (hours) and planned schedule. Multiple `-d` and `-t` flags are allowed. Dates must be given as `"YYYY-MM-DD HH:MM:SS"`.
 
 **Examples:**
 
@@ -18,6 +18,7 @@ Create a new task with optional priority, dependencies, and tags. Multiple `-d` 
 taskdog add "Design phase" -p 150
 taskdog add "Implementation" -p 100 -d 1 -t backend -t api
 taskdog add "Team meeting" --fixed  # Won't be rescheduled
+taskdog add "Write report" -D "2027-10-25 18:00:00" -e 4
 ```
 
 ### update - Multi-field update
@@ -26,12 +27,12 @@ taskdog add "Team meeting" --fixed  # Won't be rescheduled
 taskdog update ID [--name NAME] [--priority N] [--status STATUS] [--planned-start DATE] [--planned-end DATE] [--deadline DATE] [--estimated-duration HOURS]
 ```
 
-Update multiple task fields at once.
+Update multiple task fields at once. Dates must be given as `"YYYY-MM-DD HH:MM:SS"`.
 
 **Examples:**
 
 ```bash
-taskdog update 1 --priority 200 --deadline 2025-10-25
+taskdog update 1 --priority 200 --deadline "2027-10-25 18:00:00"
 taskdog update 2 --name "New task name"
 ```
 
@@ -197,14 +198,14 @@ taskdog tag rm urgent               # Delete the "urgent" tag everywhere
 ### optimize - Auto-schedule tasks
 
 ```bash
-taskdog optimize [--start-date DATE] [--max-hours-per-day N] [-a ALGORITHM] [-f]
+taskdog optimize [TASK_IDS]... -a ALGORITHM -m HOURS [--start-date DATE] [-f] [--include-all-days]
 ```
 
-Auto-generate optimal task schedules based on priorities, deadlines, and dependencies.
+Auto-generate optimal task schedules based on priorities, deadlines, and dependencies. `-a/--algorithm` and `-m/--max-hours-per-day` are required; there is no default algorithm. Pass task IDs to optimize only those tasks.
 
 **Available Algorithms:**
 
-- `greedy` (default) - Schedule highest priority tasks first
+- `greedy` - Schedule highest priority tasks first
 - `balanced` - Distribute workload evenly across days
 - `backward` - Schedule from deadline backwards
 - `priority_first` - Strict priority ordering
@@ -218,16 +219,16 @@ Auto-generate optimal task schedules based on priorities, deadlines, and depende
 
 - Respects fixed tasks and dependencies
 - Distributes workload across weekdays
-- Avoids weekend scheduling
+- Avoids weekends and holidays unless `--include-all-days` is given
 - Honors max_hours_per_day constraint
 
 **Examples:**
 
 ```bash
-taskdog optimize
-taskdog optimize --start-date 2025-10-22 --max-hours-per-day 8
-taskdog optimize -a balanced
-taskdog optimize -f  # Force re-optimization
+taskdog optimize -a greedy -m 8
+taskdog optimize -a balanced -m 6 --start-date 2027-10-22
+taskdog optimize 1 2 3 -a greedy -m 8   # Only tasks 1, 2 and 3
+taskdog optimize -a greedy -m 8 -f      # Force re-optimization
 ```
 
 ## Visualization
@@ -242,20 +243,20 @@ Display tasks in table format with filtering and sorting.
 
 **Options:**
 
-- `-s/--sort FIELD` - Sort by: id, priority, deadline, name, status, planned_start
+- `--sort FIELD` - Sort by: id, priority, deadline, name, status, planned_start, created_at, updated_at
 - `-r/--reverse` - Reverse sort order
 - `-a/--all` - Include archived tasks (default: non-archived only)
 - `-f/--fields LIST` - Custom field selection
 - `--status STATUS` - Filter by status: pending, in_progress, completed, canceled
 - `-t/--tag TAG` - Filter by tags (multiple tags use OR logic)
-- `--start-date DATE` - Filter by planned start date (from)
-- `--end-date DATE` - Filter by planned end date (to)
+- `-s/--start-date DATE` - Show tasks with any date field on or after DATE
+- `-e/--end-date DATE` - Show tasks with any date field on or before DATE
 
 **Examples:**
 
 ```bash
 taskdog list
-taskdog list -s priority -r
+taskdog list --sort priority -r
 taskdog list --status pending --tag backend
 taskdog list -a  # Show archived tasks too
 ```
@@ -280,7 +281,7 @@ Display visual timeline with workload analysis. Supports same filter/sort option
 
 ```bash
 taskdog gantt
-taskdog gantt -s deadline
+taskdog gantt --sort priority
 taskdog gantt --start-date 2025-10-20 --end-date 2025-10-30
 ```
 
@@ -327,6 +328,21 @@ taskdog export --format markdown -o tasks.md
 taskdog export --status pending -t backend
 ```
 
+### timeline - Daily work timeline
+
+```bash
+taskdog timeline [-d DATE]
+```
+
+Show when tasks were actually worked on during one day, based on their actual start and end times. Defaults to today.
+
+**Examples:**
+
+```bash
+taskdog timeline
+taskdog timeline -d 2026-01-29
+```
+
 ## Analytics
 
 ### stats - Task statistics
@@ -348,6 +364,57 @@ Display task statistics and analytics.
 taskdog stats
 taskdog stats -p 7d -f time
 taskdog stats --period 30d --focus trends
+```
+
+### audit list - Operation history
+
+```bash
+taskdog audit list [-c CLIENT] [-o OPERATION] [-t TASK_ID] [--since DATE] [--until DATE] [-n LIMIT] [--failed]
+```
+
+Display the history of operations performed via the API (audit logs). Shows the latest 100 by default (max 1000 with `-n`).
+
+**Examples:**
+
+```bash
+taskdog audit list
+taskdog audit list --task 123
+taskdog audit list --operation complete_task --since 2025-12-01
+taskdog audit list --failed
+```
+
+## Maintenance
+
+### fix-times - Correct actual times
+
+```bash
+taskdog fix-times ID [-s DATETIME] [-e DATETIME] [-d HOURS]
+```
+
+Correct a task's actual start/end timestamps and actual duration. Pass an empty string (`""`) to clear a value.
+
+**Examples:**
+
+```bash
+taskdog fix-times 1 -s "2025-10-20 09:00:00" -e "2025-10-20 12:00:00"
+taskdog fix-times 1 -d 2.5
+taskdog fix-times 1 -e ""   # Clear actual end
+```
+
+### db - Back up and restore the database
+
+```bash
+taskdog db backup [-o FILE]
+taskdog db restore FILE [-y]
+```
+
+`backup` writes a physical `.db` snapshot (default: `./taskdog-backup-YYYYMMDD-HHMMSS.db`). `restore` restores the database from such a snapshot; it is applied when the server restarts. `-y` skips the confirmation prompt.
+
+**Examples:**
+
+```bash
+taskdog db backup -o taskdog.db.bak
+taskdog db restore taskdog.db.bak
 ```
 
 ## Notes & TUI
