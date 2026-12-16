@@ -82,15 +82,6 @@ class TaskdogApiClient:
         return self._base.client
 
     @property
-    def client_id(self) -> str | None:
-        """Get the client ID used for WebSocket message attribution.
-
-        Returns:
-            The client ID string, or None if not set
-        """
-        return self._base.client_id
-
-    @property
     def api_key(self) -> str | None:
         """Get the API key used for authentication.
 
@@ -98,14 +89,6 @@ class TaskdogApiClient:
             The API key string, or None if not set
         """
         return self._base.api_key
-
-    def set_client_id(self, client_id: str) -> None:
-        """Set the client ID for WebSocket message attribution.
-
-        Args:
-            client_id: Client ID to set
-        """
-        self._base.client_id = client_id
 
     def close(self) -> None:
         """Close the HTTP client."""

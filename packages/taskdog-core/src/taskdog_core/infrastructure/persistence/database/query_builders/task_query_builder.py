@@ -192,6 +192,9 @@ class TaskQueryBuilder:
         - Only start date: field >= start_date
         - Only end date: field < end_date + 1 day
 
+        With both dates, a task whose planned period overlaps the range also
+        matches (planned_start <= end_date AND planned_end >= start_date).
+
         The columns store datetimes, so ``end_date`` is turned into an exclusive
         next-day bound. Comparing against the bare date would coerce it to
         midnight and drop same-day values that carry a time, which disagrees
@@ -230,5 +233,12 @@ class TaskQueryBuilder:
                 date_conditions.append(field >= start_date)  # type: ignore[arg-type,operator]
             elif end_date:
                 date_conditions.append(field < end_bound)  # type: ignore[arg-type,operator]
+
+        # A planned period that spans the whole range has no date inside it
+        if start_date and end_date:
+            date_conditions.append(
+                (TaskModel.planned_start < end_date + timedelta(days=1))
+                & (TaskModel.planned_end >= start_date)
+            )
 
         return date_conditions

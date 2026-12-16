@@ -9,6 +9,7 @@ from taskdog_core.application.validators.validator_registry import (
 )
 from taskdog_core.domain.entities.task import Task, TaskStatus
 from taskdog_core.domain.exceptions.task_exceptions import TaskNotStartedError
+from tests.helpers.time_provider import FakeTimeProvider
 
 
 class TestTaskFieldValidatorRegistry:
@@ -18,7 +19,9 @@ class TestTaskFieldValidatorRegistry:
     def setup(self):
         """Initialize registry with mock repository for each test."""
         self.mock_repository = Mock()
-        self.registry = TaskFieldValidatorRegistry(self.mock_repository)
+        self.registry = TaskFieldValidatorRegistry(
+            self.mock_repository, FakeTimeProvider()
+        )
 
     def test_validate_field_calls_status_validator(self):
         """Test validate_field calls status validator for status field."""

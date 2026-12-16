@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from datetime import date as date_type
     from datetime import datetime
 
 from taskdog_core.application.dto.optimization_output import (
@@ -114,6 +114,8 @@ def convert_to_optimization_output(data: dict[str, Any]) -> OptimizationOutput:
                     "task_name": str,
                     "reason": str
                 }],
+                "scheduled": [{"task_id": int, "task_name": str}],
+                "daily_allocations": {str (ISO date): float},
                 "message": str
             }
 
@@ -125,15 +127,16 @@ def convert_to_optimization_output(data: dict[str, Any]) -> OptimizationOutput:
     summary = _parse_optimization_summary(summary_data, failures_data)
     failures = _parse_scheduling_failures(failures_data)
 
-    # Note: API response doesn't include successful_tasks details
-    # We'll create minimal TaskSummaryDto objects
-    successful_count = require_key(summary_data, "scheduled_tasks")
     successful_tasks = [
-        TaskSummaryDto(id=i, name=f"Task {i}") for i in range(successful_count)
+        TaskSummaryDto(id=require_key(t, "task_id"), name=require_key(t, "task_name"))
+        for t in require_key(data, "scheduled")
     ]
+    daily_allocations = {
+        date.fromisoformat(day): hours
+        for day, hours in require_key(data, "daily_allocations").items()
+    }
 
-    # Daily allocations and task states not provided in response
-    daily_allocations: dict[date_type, float] = {}
+    # Task states before optimization are not provided in the response
     task_states_before: dict[int, datetime | None] = {}
 
     return OptimizationOutput(

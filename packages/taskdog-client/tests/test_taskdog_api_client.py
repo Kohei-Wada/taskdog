@@ -59,7 +59,6 @@ class TestTaskdogApiClientProperties:
         with patch("taskdog_client.taskdog_api_client.BaseApiClient") as mock_base:
             mock_base_instance = MagicMock()
             mock_base_instance.client = MagicMock()
-            mock_base_instance.client_id = "test-client-id"
             mock_base_instance.api_key = "test-api-key"
             mock_base.return_value = mock_base_instance
             yield TaskdogApiClient()
@@ -68,18 +67,9 @@ class TestTaskdogApiClientProperties:
         """Test client property returns underlying httpx client."""
         assert client.client is not None
 
-    def test_client_id_property(self, client):
-        """Test client_id property returns base client's client_id."""
-        assert client.client_id == "test-client-id"
-
     def test_api_key_property(self, client):
         """Test api_key property returns base client's api_key."""
         assert client.api_key == "test-api-key"
-
-    def test_set_client_id(self, client):
-        """Test set_client_id sets the client_id on base client."""
-        client.set_client_id("new-client-id")
-        assert client._base.client_id == "new-client-id"
 
 
 class TestTaskdogApiClientLifecycle:

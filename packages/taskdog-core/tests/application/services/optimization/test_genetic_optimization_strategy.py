@@ -179,3 +179,30 @@ class TestGeneticOptimizationStrategy(BaseOptimizationStrategyTest):
         # Should return empty results
         assert len(result.successful_tasks) == 0
         assert len(result.failed_tasks) == 0
+
+    def test_genetic_does_not_overbook_existing_allocations(self):
+        """Hours already booked by other tasks must count toward max_hours_per_day."""
+        from taskdog_core.application.dto.optimize_params import OptimizeParams
+        from taskdog_core.application.services.optimization.strategy_factory import (
+            StrategyFactory,
+        )
+        from taskdog_core.domain.entities.task import Task
+
+        existing = {date(2027, 1, 4): 8.0, date(2027, 1, 5): 8.0}
+        params = OptimizeParams(
+            start_date=datetime(2027, 1, 4, 9, 0, 0),
+            max_hours_per_day=8.0,
+            include_all_days=True,
+        )
+        task = Task(name="a", id=1, priority=1, estimated_duration=4)
+
+        result = StrategyFactory.create("genetic").optimize_tasks(
+            [task], existing, params
+        )
+
+        assert result.tasks[0].daily_allocations == {date(2027, 1, 6): 4.0}
+        assert result.daily_allocations == {
+            date(2027, 1, 4): 8.0,
+            date(2027, 1, 5): 8.0,
+            date(2027, 1, 6): 4.0,
+        }

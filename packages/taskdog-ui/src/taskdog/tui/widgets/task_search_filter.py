@@ -122,7 +122,7 @@ class TaskSearchFilter:
                 # !completed shorthand - exclude COMPLETED and CANCELED
                 return not task_vm.is_finished
             # Exclude specific status value
-            return task_vm.status.value != token.value
+            return task_vm.status.value.lower() != token.value.lower()
 
         if token.type == TokenType.EXCLUDE_TAG:
             # Case-insensitive tag comparison
@@ -171,7 +171,7 @@ class TaskSearchFilter:
             str(task_vm.id),
             task_vm.name,
             task_vm.status.value,
-            str(task_vm.priority),
+            str(task_vm.priority) if task_vm.priority is not None else "",
             self._duration_formatter.format_hours(task_vm.estimated_duration),
             self._date_formatter.format_deadline(task_vm.deadline),
         ]

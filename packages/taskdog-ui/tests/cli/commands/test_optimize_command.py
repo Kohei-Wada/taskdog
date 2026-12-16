@@ -253,3 +253,19 @@ class TestOptimizeCommand:
         # Verify - should fail with missing required option
         assert result.exit_code != 0
         assert "Missing option" in result.output or "required" in result.output.lower()
+
+    def test_help_examples_pass_required_options_one_per_line(self):
+        """Every help example must run as written, so each passes -a and -m."""
+        result = self.runner.invoke(optimize_command, ["--help"], terminal_width=200)
+
+        assert result.exit_code == 0
+        example_lines = [
+            line.strip()
+            for line in result.output.splitlines()
+            if line.strip().startswith("taskdog optimize")
+        ]
+        assert len(example_lines) == 4
+        for line in example_lines:
+            assert line.count("taskdog optimize") == 1
+            assert " -a " in line
+            assert " -m " in line

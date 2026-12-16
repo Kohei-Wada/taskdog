@@ -99,7 +99,7 @@ def add_command(
         taskdog add "Task name" --priority 3 --tag backend
 
         # Full task with all properties
-        taskdog add "Implement auth" -p 5 -D "2025-12-01" -e 8 -s "2025-11-20" -t backend
+        taskdog add "Implement auth" -p 5 -D "2027-12-01 18:00:00" -e 8 -s "2027-11-20 09:00:00" -t backend
 
     Examples:
         # Simple task
@@ -109,10 +109,10 @@ def add_command(
         taskdog add "Fix login bug" -p 5
 
         # With deadline and estimate
-        taskdog add "Add unit tests" --deadline "2025-12-15" --estimate 4
+        taskdog add "Add unit tests" --deadline "2027-12-15 18:00:00" --estimate 4
 
         # Complete task with schedule
-        taskdog add "Code review" -p 3 -s "2025-11-20 09:00" -e "2025-11-20 12:00"
+        taskdog add "Code review" -p 3 -s "2027-11-20 09:00:00" -E "2027-11-20 12:00:00"
 
         # With dependencies and tags
         taskdog add "Deploy feature" -d 123 -t deployment -p 5

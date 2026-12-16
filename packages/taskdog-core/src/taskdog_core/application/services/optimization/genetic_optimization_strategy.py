@@ -62,6 +62,7 @@ class GeneticOptimizationStrategy(OptimizationStrategy):
             tuple[int | None, ...], tuple[float, dict[date, float], list[Task]]
         ] = {}
         self._rng = random.Random()
+        self._existing_allocations: dict[date, float] = {}
 
     def optimize_tasks(
         self,
@@ -81,6 +82,8 @@ class GeneticOptimizationStrategy(OptimizationStrategy):
         """
         if not tasks:
             return OptimizeResult()
+
+        self._existing_allocations = existing_allocations
 
         # Copy existing allocations to avoid mutating the input
         result = OptimizeResult(daily_allocations=dict(existing_allocations))
@@ -279,8 +282,8 @@ class GeneticOptimizationStrategy(OptimizationStrategy):
             Tuple of (fitness_score, daily_allocations, scheduled_tasks)
         """
         # Simulate scheduling with this order
-        # Start with empty allocations for fair comparison across orderings
-        daily_allocations: dict[date, float] = {}
+        # Use pre-computed existing allocations (copy to avoid mutation)
+        daily_allocations = dict(self._existing_allocations)
         scheduled_tasks = []
 
         for task in task_order:
