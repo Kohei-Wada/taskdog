@@ -251,6 +251,7 @@ class TestConverters:
                 {"tag": "frontend", "count": 3, "completion_rate": 0.33},
             ],
             "total_tags": 3,
+            "total_tagged_tasks": 12,
         }
 
         result = convert_to_tag_statistics_output(data)
@@ -332,6 +333,8 @@ class TestConverters:
                     "reason": "Dependency conflict",
                 },
             ],
+            "scheduled": [{"task_id": 1, "task_name": "Task 1"}],
+            "daily_allocations": {"2025-01-01": 8.0},
             "message": "Optimization completed",
         }
 

@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from taskdog_core.application.dto.update_task_input import CLEAR, ClearableField
 from taskdog_mcp.tools.serializers import (
     iso,
+    parse_iso_date,
     parse_iso_datetime,
     str_list,
     task_result,
+    task_summary,
 )
 
 if TYPE_CHECKING:
@@ -32,6 +35,8 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         include_archived: bool = False,
         status: str | None = None,
         tags: list[str] | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         sort_by: str = "id",
         reverse: bool = False,
     ) -> dict[str, Any]:
@@ -41,6 +46,11 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             include_archived: Include archived tasks (default: False)
             status: Filter by status (PENDING, IN_PROGRESS, COMPLETED, CANCELED)
             tags: Filter by tags (OR logic)
+            start_date: Only include tasks with a deadline, planned or actual
+                date on or after this ISO date (e.g., '2025-12-01')
+            end_date: Only include tasks with a deadline, planned or actual
+                date on or before this ISO date (e.g., '2025-12-31'). Combined
+                with start_date, one of those dates must fall in the range.
             sort_by: Sort field (id, name, priority, deadline, status,
                 planned_start, estimated_duration, created_at, updated_at)
             reverse: Reverse sort order
@@ -52,23 +62,13 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             include_archived=include_archived,
             status=status,
             tags=tags,
+            start_date=parse_iso_date(start_date, "start_date"),
+            end_date=parse_iso_date(end_date, "end_date"),
             sort_by=sort_by,
             reverse=reverse,
         )
         return {
-            "tasks": [
-                {
-                    "id": t.id,
-                    "name": t.name,
-                    "status": t.status.value,
-                    "priority": t.priority,
-                    "deadline": iso(t.deadline),
-                    "tags": str_list(t.tags),
-                    "estimated_duration": t.estimated_duration,
-                    "is_archived": t.is_archived,
-                }
-                for t in result.tasks
-            ],
+            "tasks": [task_summary(t) for t in result.tasks],
             "total": result.filtered_count,
         }
 
@@ -158,8 +158,12 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         is_fixed: bool | None = None,
         planned_start: str | None = None,
         planned_end: str | None = None,
+        clear: list[ClearableField] | None = None,
     ) -> dict[str, Any]:
         """Update an existing task.
+
+        Omitted or null arguments leave the field unchanged. To remove a value,
+        name the field in ``clear``.
 
         Args:
             task_id: ID of the task to update
@@ -171,24 +175,30 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             is_fixed: New fixed status
             planned_start: New planned start datetime in ISO format (e.g., '2025-12-11T09:00:00')
             planned_end: New planned end datetime in ISO format (e.g., '2025-12-11T17:00:00')
+            clear: Fields to remove (deadline, estimated_duration, planned_start,
+                planned_end); a field can't be both set and cleared
 
         Returns:
             Updated task data
         """
-        deadline_dt = parse_iso_datetime(deadline, "deadline")
-        planned_start_dt = parse_iso_datetime(planned_start, "planned_start")
-        planned_end_dt = parse_iso_datetime(planned_end, "planned_end")
+        values: dict[str, Any] = {
+            "deadline": parse_iso_datetime(deadline, "deadline"),
+            "estimated_duration": estimated_duration,
+            "planned_start": parse_iso_datetime(planned_start, "planned_start"),
+            "planned_end": parse_iso_datetime(planned_end, "planned_end"),
+        }
+        for field in clear or []:
+            if values[field] is not None:
+                raise ValueError(f"Cannot set and clear '{field}' in the same call")
+            values[field] = CLEAR
 
         result = client.update_task(
             task_id=task_id,
             name=name,
             priority=priority,
-            deadline=deadline_dt,
-            estimated_duration=estimated_duration,
             tags=tags,
             is_fixed=is_fixed,
-            planned_start=planned_start_dt,
-            planned_end=planned_end_dt,
+            **values,
         )
         # TaskUpdateOutput has .task (TaskOperationOutput) and .updated_fields
         task = result.task

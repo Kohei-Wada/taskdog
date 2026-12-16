@@ -10,6 +10,7 @@ from taskdog_core.shared.utils.datetime_parser import (
 from taskdog_core.shared.utils.datetime_parser import (
     parse_iso_datetime as _parse_iso_datetime,
 )
+from taskdog_server.api.validators import to_local_naive
 
 
 def parse_iso_date(date_string: str | None) -> date | None:
@@ -34,7 +35,7 @@ def parse_iso_date(date_string: str | None) -> date | None:
 
 
 def parse_iso_datetime(datetime_string: str | None) -> datetime | None:
-    """Parse ISO datetime string to datetime object.
+    """Parse ISO datetime string to a naive local datetime.
 
     Args:
         datetime_string: ISO format datetime string (e.g., "2025-01-15T10:30:00")
@@ -46,7 +47,8 @@ def parse_iso_datetime(datetime_string: str | None) -> datetime | None:
         HTTPException: 400 if datetime format is invalid
     """
     try:
-        return _parse_iso_datetime(datetime_string)
+        value = _parse_iso_datetime(datetime_string)
+        return to_local_naive(value) if value is not None else None
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

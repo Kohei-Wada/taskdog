@@ -156,9 +156,11 @@ def register_decomposition_tools(mcp: MCPServer, client: TaskdogApiClient) -> No
         if created_subtasks:
             _update_decomposition_notes(client, task_id, created_subtasks)
 
+        original_archived = False
         if archive_original and created_subtasks:
             try:
                 client.archive_task(task_id)
+                original_archived = True
             except Exception as archive_error:
                 errors.append(
                     {
@@ -177,7 +179,7 @@ def register_decomposition_tools(mcp: MCPServer, client: TaskdogApiClient) -> No
             "total_estimated_hours": total_hours,
             "group_tag": group_tag,
             "dependencies_created": create_dependencies and len(created_subtasks) > 1,
-            "original_archived": archive_original and len(errors) == 0,
+            "original_archived": original_archived,
             "errors": errors or None,
             "message": f"Decomposed '{original_task.name}' into {len(created_subtasks)} subtasks (total: {total_hours}h)",
         }
@@ -265,6 +267,28 @@ def register_notes_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         return {
             "id": task_id,
             "message": f"Notes updated for task {task_id}",
+        }
+
+    @mcp.tool()
+    def append_task_note(task_id: int, content: str) -> dict[str, Any]:
+        """Append content to a task's notes without overwriting existing notes.
+
+        Prefer this over update_task_notes for adding entries (e.g. work log
+        lines): the append is atomic on the server, so concurrent appends from
+        multiple agents are all preserved.
+
+        Args:
+            task_id: ID of the task
+            content: Markdown to append, added verbatim (include any leading
+                newline or heading you need)
+
+        Returns:
+            Confirmation message
+        """
+        client.append_task_note(task_id, content)
+        return {
+            "id": task_id,
+            "message": f"Note appended for task {task_id}",
         }
 
     @mcp.tool()

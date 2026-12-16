@@ -1,15 +1,18 @@
 """Pydantic request models for FastAPI endpoints."""
 
-from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from taskdog_core.application.dto.update_task_input import CLEAR, ClearableField
 from taskdog_core.domain.entities.task import TaskStatus
 from taskdog_core.shared.constants import MAX_TASK_NAME_LENGTH
 from taskdog_server.api.validators import (
     MAX_NOTES_LENGTH,
     MAX_TASK_IDS_PER_REQUEST,
+    LocalDatetime,
 )
+from taskdog_server.api.validators import validate_algorithm as _validate_algorithm
 from taskdog_server.api.validators import validate_tags as _validate_tags
 
 
@@ -22,9 +25,11 @@ class CreateTaskRequest(BaseModel):
     priority: int | None = Field(
         None, gt=0, description="Task priority (higher = more important)"
     )
-    planned_start: datetime | None = Field(None, description="Planned start datetime")
-    planned_end: datetime | None = Field(None, description="Planned end datetime")
-    deadline: datetime | None = Field(None, description="Task deadline")
+    planned_start: LocalDatetime | None = Field(
+        None, description="Planned start datetime"
+    )
+    planned_end: LocalDatetime | None = Field(None, description="Planned end datetime")
+    deadline: LocalDatetime | None = Field(None, description="Task deadline")
     estimated_duration: float | None = Field(
         None, gt=0, description="Estimated duration in hours"
     )
@@ -43,7 +48,9 @@ class CreateTaskRequest(BaseModel):
 class UpdateTaskRequest(BaseModel):
     """Request model for updating a task.
 
-    All fields are optional. Only provided fields will be updated.
+    A field left out of the body stays unchanged. planned_start, planned_end,
+    deadline and estimated_duration are cleared by an explicit null; the other
+    fields reject null.
     """
 
     name: str | None = Field(
@@ -51,11 +58,17 @@ class UpdateTaskRequest(BaseModel):
     )
     priority: int | None = Field(None, gt=0, description="New priority")
     status: TaskStatus | None = Field(None, description="New status")
-    planned_start: datetime | None = Field(None, description="New planned start")
-    planned_end: datetime | None = Field(None, description="New planned end")
-    deadline: datetime | None = Field(None, description="New deadline")
+    planned_start: LocalDatetime | None = Field(
+        None, description="New planned start (null to clear)"
+    )
+    planned_end: LocalDatetime | None = Field(
+        None, description="New planned end (null to clear)"
+    )
+    deadline: LocalDatetime | None = Field(
+        None, description="New deadline (null to clear)"
+    )
     estimated_duration: float | None = Field(
-        None, gt=0, description="New estimated duration"
+        None, gt=0, description="New estimated duration (null to clear)"
     )
     is_fixed: bool | None = Field(None, description="New fixed status")
     tags: list[str] | None = Field(None, description="New tags list")
@@ -67,6 +80,25 @@ class UpdateTaskRequest(BaseModel):
         if v is not None:
             return _validate_tags(v)
         return v
+
+    @model_validator(mode="after")
+    def reject_null_on_non_nullable_fields(self) -> "UpdateTaskRequest":
+        """Reject an explicit null on a field that cannot be cleared."""
+        nulls = [
+            field
+            for field in ("name", "priority", "status", "is_fixed", "tags")
+            if field in self.model_fields_set and getattr(self, field) is None
+        ]
+        if nulls:
+            raise ValueError(f"{', '.join(nulls)} cannot be null")
+        return self
+
+    def value_or_clear(self, field: ClearableField) -> Any:
+        """Return the field's value, or CLEAR if the body set it to null."""
+        value = getattr(self, field)
+        if value is None and field in self.model_fields_set:
+            return CLEAR
+        return value
 
 
 class AddDependencyRequest(BaseModel):
@@ -94,10 +126,10 @@ class FixActualTimesRequest(BaseModel):
     after the fact, for historical accuracy. Past dates are allowed.
     """
 
-    actual_start: datetime | None = Field(
+    actual_start: LocalDatetime | None = Field(
         None, description="New actual start datetime (null to clear)"
     )
-    actual_end: datetime | None = Field(
+    actual_end: LocalDatetime | None = Field(
         None, description="New actual end datetime (null to clear)"
     )
     actual_duration: float | None = Field(
@@ -164,7 +196,9 @@ class OptimizeScheduleRequest(BaseModel):
     algorithm: str = Field(
         ..., description="Algorithm name (e.g., 'greedy', 'balanced')"
     )
-    start_date: datetime | None = Field(None, description="Optimization start date")
+    start_date: LocalDatetime | None = Field(
+        None, description="Optimization start date"
+    )
     max_hours_per_day: float = Field(
         ..., gt=0, le=24, description="Maximum hours per day (required)"
     )
@@ -181,10 +215,26 @@ class OptimizeScheduleRequest(BaseModel):
         description="If True, schedule tasks on weekends and holidays too (default: False)",
     )
 
+    @field_validator("algorithm")
+    @classmethod
+    def validate_algorithm(cls, v: str) -> str:
+        """Validate the algorithm is a registered optimization strategy."""
+        return _validate_algorithm(v)
+
 
 class UpdateNotesRequest(BaseModel):
     """Request model for updating task notes."""
 
     content: str = Field(
         ..., max_length=MAX_NOTES_LENGTH, description="Notes content (markdown)"
+    )
+
+
+class AppendNotesRequest(BaseModel):
+    """Request model for appending to task notes."""
+
+    content: str = Field(
+        ...,
+        max_length=MAX_NOTES_LENGTH,
+        description="Content to append to the notes (markdown), added verbatim",
     )

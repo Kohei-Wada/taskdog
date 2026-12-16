@@ -41,8 +41,8 @@ def tui_command(ctx: click.Context) -> None:
     - s: Start selected task
     - d: Complete selected task
     - a: Add new task
-    - Delete: Remove selected task
-    - Enter: Show task details
+    - x: Archive selected task (X: delete permanently)
+    - i: Show task details
     - r: Refresh task list
     - q: Quit
 

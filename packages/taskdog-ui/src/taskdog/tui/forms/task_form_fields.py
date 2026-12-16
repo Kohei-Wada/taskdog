@@ -166,7 +166,7 @@ class TaskFormFields:
             # Planned End field
             yield Label("Planned End:", classes="field-label")
             yield Input(
-                placeholder="Optional: 2025-11-15, in 2 weeks, friday 5pm",
+                placeholder="Optional: 2025-11-15, today 5pm, friday 5pm",
                 id="planned-end-input",
                 value=DateTimeFormatter.format_datetime_for_export(task.planned_end)
                 if task and task.planned_end

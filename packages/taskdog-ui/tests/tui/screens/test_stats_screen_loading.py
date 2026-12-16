@@ -43,7 +43,6 @@ def _fake_output(period: str) -> StatisticsOutput:
 
 def _make_app(gate: threading.Event | None = None) -> TaskdogTUI:
     api_client = MagicMock()
-    api_client.client_id = "test"
 
     def _calc(period: str) -> StatisticsOutput:
         if gate is not None:

@@ -210,7 +210,7 @@ test-server: test-taskdog-server ## Run taskdog-server tests
 test-ui: test-taskdog-ui ## Run taskdog-ui tests
 test-mcp: test-taskdog-mcp ## Run taskdog-mcp tests
 
-test-e2e: ## Run API end-to-end tests (spawns a real server)
+test-e2e: ## Run API and CLI end-to-end tests (spawns a real server)
 	uv run --all-packages pytest tests/e2e -v
 
 # ============================================================================

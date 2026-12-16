@@ -367,6 +367,7 @@ class TagStatisticsResponse(BaseModel):
 
     tags: list[TagStatisticsItem]
     total_tags: int
+    total_tagged_tasks: int
 
 
 class SchedulingFailure(BaseModel):
@@ -375,6 +376,13 @@ class SchedulingFailure(BaseModel):
     task_id: int
     task_name: str
     reason: str
+
+
+class ScheduledTask(BaseModel):
+    """A task that the optimizer scheduled."""
+
+    task_id: int
+    task_name: str
 
 
 class OptimizationSummary(BaseModel):
@@ -394,6 +402,8 @@ class OptimizationResponse(BaseModel):
 
     summary: OptimizationSummary
     failures: list[SchedulingFailure] = Field(default_factory=list)
+    scheduled: list[ScheduledTask] = Field(default_factory=list)
+    daily_allocations: dict[date, float] = Field(default_factory=dict)
     message: str
 
 

@@ -237,6 +237,8 @@ Update task fields
 }
 ```
 
+Fields left out of the body stay unchanged. Send `null` to clear `deadline`, `planned_start`, `planned_end` or `estimated_duration`; `null` on any other field is a 422.
+
 **Response:** Updated task object
 
 #### DELETE /api/v1/tasks/{task_id}
@@ -380,6 +382,32 @@ Update task notes
 ```
 
 **Response:** 204 No Content
+
+#### POST /api/v1/tasks/{task_id}/notes/append
+
+Append content to task notes. The concatenation happens server-side in a single
+transaction, so concurrent appends to the same task are all preserved
+(unlike a GET → modify → PUT cycle, where the last writer wins).
+
+**Request Body:**
+
+```json
+{
+  "content": "\n- 2025-01-15 10:30 finished the parser\n"
+}
+```
+
+The content is appended verbatim; include any leading newline you need.
+
+**Response:** Full notes after the append
+
+```json
+{
+  "task_id": 1,
+  "content": "# Notes\n\n- 2025-01-15 10:30 finished the parser\n",
+  "has_notes": true
+}
+```
 
 #### DELETE /api/v1/tasks/{task_id}/notes
 

@@ -11,6 +11,7 @@ from taskdog_core.application.dto.bulk_operation_output import (
 )
 from taskdog_core.application.dto.task_operation_output import TaskOperationOutput
 from taskdog_core.domain.entities.task import TaskStatus
+from taskdog_core.domain.exceptions.task_exceptions import ServerConnectionError
 
 
 def make_success_result(
@@ -152,3 +153,16 @@ class BaseBulkCommandTest:
         """Test command without providing task ID."""
         result = self.runner.invoke(self.command_func, [], obj=self.cli_context)
         assert result.exit_code != 0
+
+    def test_unreachable_server_is_reported(self):
+        """A request that never reaches the server is reported, not raised."""
+        error = ServerConnectionError(
+            "http://127.0.0.1:8000", ConnectionRefusedError("refused")
+        )
+        getattr(self.api_client, self.bulk_method).side_effect = error
+
+        result = self.runner.invoke(self.command_func, ["1"], obj=self.cli_context)
+
+        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit)
+        self.console_writer.validation_error.assert_called_once_with(str(error))
