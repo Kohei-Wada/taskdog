@@ -1503,6 +1503,38 @@ class TestTaskDecompositionTools:
         assert len(result["errors"]) == 1
         assert result["errors"][0]["action"] == "archive_original"
 
+    def test_decompose_task_reports_archive_despite_subtask_error(self) -> None:
+        """Test original_archived is True when archiving succeeded but a subtask failed."""
+        from mcp.server import MCPServer
+        from taskdog_mcp.tools import task_decomposition
+
+        client = create_mock_client()
+        client.get_task_by_id.return_value = create_mock_task_detail_output(
+            task_id=1, name="Original Task"
+        )
+        client.create_task.side_effect = [
+            create_mock_task_operation_output(task_id=2, name="Subtask 1"),
+            Exception("Create failed"),
+        ]
+        client.get_task_notes.return_value = ("", False)
+
+        mcp = MCPServer("test")
+        task_decomposition.register_tools(mcp, client)
+
+        decompose_fn = mcp._tool_manager._tools["decompose_task"].fn
+        result = decompose_fn(
+            task_id=1,
+            subtasks=[
+                {"name": "Subtask 1", "estimated_duration": 1.0},
+                {"name": "Subtask 2", "estimated_duration": 1.0},
+            ],
+            archive_original=True,
+        )
+
+        client.archive_task.assert_called_once_with(1)
+        assert len(result["errors"]) == 1
+        assert result["original_archived"] is True
+
     def test_update_decomposition_notes_handles_error(self) -> None:
         """Test _update_decomposition_notes silently handles errors."""
         from mcp.server import MCPServer
