@@ -1,5 +1,6 @@
 """Tests for WebSocket connection manager."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -120,6 +121,61 @@ class TestConnectionManager:
         assert "client-2" not in self.manager.active_connections
         assert "client-1" in self.manager.active_connections
         assert "client-3" in self.manager.active_connections
+
+    async def test_broadcast_closes_client_on_send_failure(self):
+        """A dropped client gets a close frame so that it can reconnect."""
+        broken = AsyncMock(spec=WebSocket)
+        broken.send_json.side_effect = Exception("Connection broken")
+        await self.manager.connect("broken", broken)
+
+        await self.manager.broadcast({"type": "task_updated"})
+
+        broken.close.assert_awaited_once_with(code=1011)
+
+    async def test_broadcast_does_not_wait_for_stalled_client(self):
+        """Other clients get the message while one client's send hangs."""
+        manager = ConnectionManager(send_timeout=0.2)
+        never = asyncio.Event()
+        delivered = asyncio.Event()
+
+        async def hang(_message):
+            await never.wait()
+
+        async def deliver(_message):
+            delivered.set()
+
+        stalled = AsyncMock(spec=WebSocket)
+        stalled.send_json.side_effect = hang
+        healthy = AsyncMock(spec=WebSocket)
+        healthy.send_json.side_effect = deliver
+        await manager.connect("stalled", stalled)
+        await manager.connect("healthy", healthy)
+
+        broadcast = asyncio.create_task(manager.broadcast({"type": "task_updated"}))
+        await asyncio.wait_for(delivered.wait(), timeout=0.1)
+        assert not broadcast.done()
+        await asyncio.wait_for(broadcast, timeout=2)
+
+        assert set(manager.active_connections) == {"healthy"}
+        stalled.close.assert_awaited_once_with(code=1011)
+        healthy.close.assert_not_called()
+
+    async def test_broadcast_gives_up_when_close_stalls(self):
+        """A close that hangs too must not keep the broadcast running."""
+        manager = ConnectionManager(send_timeout=0.01)
+        never = asyncio.Event()
+
+        async def hang(*_args, **_kwargs):
+            await never.wait()
+
+        stalled = AsyncMock(spec=WebSocket)
+        stalled.send_json.side_effect = hang
+        stalled.close.side_effect = hang
+        await manager.connect("stalled", stalled)
+
+        await asyncio.wait_for(manager.broadcast({"type": "test"}), timeout=2)
+
+        assert manager.get_connection_count() == 0
 
     async def test_broadcast_survives_concurrent_disconnect(self):
         """A client disconnecting mid-broadcast must not abort the broadcast.
