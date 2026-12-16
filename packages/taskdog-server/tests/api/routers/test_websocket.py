@@ -1,6 +1,7 @@
 """Tests for WebSocket router endpoint."""
 
 import uuid
+from unittest.mock import AsyncMock
 
 import pytest
 from starlette.testclient import TestClient
@@ -99,6 +100,35 @@ class TestWebSocketMessaging:
             pong = ws.receive_json()
             assert pong["type"] == "pong"
             assert pong["timestamp"] == 1234567890
+
+    @pytest.mark.parametrize("frame", ["not json", "", "[1, 2]", '"ping"', "null"])
+    def test_malformed_frame_is_ignored(self, session_client, frame):
+        """A bad frame is skipped and the connection stays usable."""
+        with session_client.websocket_connect(f"/ws?token={TEST_API_KEY}") as ws:
+            ws.receive_json()
+
+            ws.send_text(frame)
+            ws.send_json({"type": "ping", "timestamp": 1})
+
+            assert ws.receive_json() == {"type": "pong", "timestamp": 1}
+
+    def test_handler_error_closes_with_1011(self, app, session_client, monkeypatch):
+        """An unexpected error sends a close frame instead of going silent."""
+        manager = app.state.connection_manager
+        count_before = manager.get_connection_count()
+
+        with session_client.websocket_connect(f"/ws?token={TEST_API_KEY}") as ws:
+            ws.receive_json()
+            monkeypatch.setattr(
+                manager, "send_personal_message", AsyncMock(side_effect=RuntimeError)
+            )
+
+            ws.send_json({"type": "ping"})
+            with pytest.raises(WebSocketDisconnect) as exc_info:
+                ws.receive_json()
+
+        assert exc_info.value.code == 1011
+        assert manager.get_connection_count() == count_before
 
 
 class TestWebSocketDisconnect:

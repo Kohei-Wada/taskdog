@@ -5,6 +5,7 @@ task change events to all connected clients.
 """
 
 import asyncio
+import contextlib
 import logging
 from typing import Any
 
@@ -12,12 +13,19 @@ from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
+SEND_TIMEOUT_SECONDS = 5.0
+
 
 class ConnectionManager:
     """Manages WebSocket connections and broadcasts events to clients."""
 
-    def __init__(self) -> None:
-        """Initialize the connection manager."""
+    def __init__(self, send_timeout: float = SEND_TIMEOUT_SECONDS) -> None:
+        """Initialize the connection manager.
+
+        Args:
+            send_timeout: Seconds a broadcast waits for one client before dropping it
+        """
+        self._send_timeout = send_timeout
         self.active_connections: dict[str, WebSocket] = {}  # client_id -> WebSocket
         self.client_user_names: dict[str, str] = {}  # client_id -> user_name
 
@@ -63,30 +71,29 @@ class ConnectionManager:
         """
         # Snapshot the connections: sends yield control, so a concurrent
         # disconnect must not mutate the dict we are iterating.
-        disconnected = []
-        async def _send(client_id, connection):
-            try:
-                await asyncio.wait_for(connection.send_json(message), timeout=5.0)
-                return None
-            except Exception as e:
-                logger.warning(
-                    f"Failed to send message to client {client_id}: {e}. Marking for disconnection."
-                )
-                return client_id
-
-        results = await asyncio.gather(
-            *(_send(cid, conn) for cid, conn in list(self.active_connections.items())),
-            return_exceptions=True,
+        await asyncio.gather(
+            *(
+                self._send_or_drop(client_id, connection, message)
+                for client_id, connection in list(self.active_connections.items())
+            )
         )
-        for r in results:
-            if isinstance(r, Exception):
-                logger.warning(f"Unexpected error during broadcast: {r}")
-            elif r is not None:
-                disconnected.append(r)
 
-        # Clean up disconnected clients
-        for client_id in disconnected:
+    async def _send_or_drop(
+        self, client_id: str, connection: WebSocket, message: dict[str, Any]
+    ) -> None:
+        """Send a message, dropping and closing the client if that fails or stalls."""
+        try:
+            await asyncio.wait_for(connection.send_json(message), self._send_timeout)
+        except Exception as e:
+            if client_id not in self.active_connections:
+                return  # already dropped by a concurrent broadcast
+            logger.warning(
+                f"Failed to send message to client {client_id}: {e!r}. Disconnecting."
+            )
             self.disconnect(client_id)
+            # A stalled peer can block the close frame as well.
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(connection.close(code=1011), self._send_timeout)
 
     async def send_personal_message(
         self, message: dict[str, Any], client_id: str

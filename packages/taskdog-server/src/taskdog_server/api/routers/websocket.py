@@ -4,6 +4,7 @@ This module provides WebSocket endpoints for clients to receive
 real-time notifications about task changes.
 """
 
+import contextlib
 import json
 import logging
 import uuid
@@ -93,7 +94,7 @@ async def websocket_endpoint(
             raw = await websocket.receive_text()
             try:
                 data = json.loads(raw)
-            except (json.JSONDecodeError, TypeError):
+            except json.JSONDecodeError:
                 # Ignore malformed frames instead of killing the connection
                 continue
             if not isinstance(data, dict):
@@ -107,10 +108,8 @@ async def websocket_endpoint(
 
     except WebSocketDisconnect:
         manager.disconnect(client_id)
-    except Exception as e:
+    except Exception:
         logger.exception("WebSocket handler error for client %s", client_id)
-        try:
-            await websocket.close(code=1011)
-        except Exception:
-            pass
         manager.disconnect(client_id)
+        with contextlib.suppress(Exception):
+            await websocket.close(code=1011)
