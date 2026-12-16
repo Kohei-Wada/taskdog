@@ -332,6 +332,8 @@ class TestConverters:
                     "reason": "Dependency conflict",
                 },
             ],
+            "scheduled": [{"task_id": 1, "task_name": "Task 1"}],
+            "daily_allocations": {"2025-01-01": 8.0},
             "message": "Optimization completed",
         }
 

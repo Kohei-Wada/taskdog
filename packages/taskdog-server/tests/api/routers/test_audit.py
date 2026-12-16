@@ -2,7 +2,10 @@
 
 from datetime import datetime
 
+import pytest
+
 from taskdog_core.domain.entities.audit_log import AuditLog
+from taskdog_core.domain.entities.task import TaskStatus
 
 
 class TestAuditLogsRouter:
@@ -261,3 +264,74 @@ class TestAuditLogsRouter:
         # The endpoint returns 404 Not Found for non-existent logs
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()
+
+
+class TestFailedOperationsAreAudited:
+    """Failed write operations are recorded with success=False."""
+
+    @staticmethod
+    def _failed_logs(client):
+        response = client.get("/api/v1/audit-logs?success=false")
+        assert response.status_code == 200
+        return response.json()["logs"]
+
+    @pytest.mark.parametrize(
+        ("method", "path", "body", "operation"),
+        [
+            ("post", "/api/v1/tasks/999/complete", None, "complete_task"),
+            ("patch", "/api/v1/tasks/999", {"name": "x"}, "update_task"),
+            ("post", "/api/v1/tasks/999/archive", None, "archive_task"),
+            ("delete", "/api/v1/tasks/999", None, "delete_task"),
+            ("put", "/api/v1/tasks/999/tags", {"tags": ["a"]}, "set_tags"),
+            ("put", "/api/v1/tasks/999/notes", {"content": "x"}, "update_notes"),
+        ],
+    )
+    def test_not_found_is_logged(
+        self, client, audit_log_repository, method, path, body, operation
+    ):
+        """Test a 404 on a write endpoint leaves a failed audit entry."""
+        kwargs = {"json": body} if body is not None else {}
+        response = getattr(client, method)(path, **kwargs)
+        assert response.status_code == 404
+
+        logs = self._failed_logs(client)
+
+        assert len(logs) == 1
+        assert logs[0]["operation"] == operation
+        assert logs[0]["resource_id"] == 999
+        assert logs[0]["success"] is False
+        assert "999" in logs[0]["error_message"]
+
+    def test_validation_error_is_logged(
+        self, client, task_factory, audit_log_repository
+    ):
+        """Test a 400 from a domain validation error leaves a failed audit entry."""
+        task = task_factory.create(name="Done", priority=1, status=TaskStatus.COMPLETED)
+
+        response = client.post(f"/api/v1/tasks/{task.id}/start")
+        assert response.status_code == 400
+
+        logs = self._failed_logs(client)
+
+        assert len(logs) == 1
+        assert logs[0]["operation"] == "start_task"
+        assert logs[0]["resource_id"] == task.id
+        assert logs[0]["error_message"]
+
+    def test_bulk_partial_failure_is_logged(
+        self, client, task_factory, audit_log_repository
+    ):
+        """Test each failed item of a bulk operation leaves a failed audit entry."""
+        task = task_factory.create(name="Pending", priority=1)
+
+        response = client.post(
+            "/api/v1/tasks/bulk/start", json={"task_ids": [task.id, 999]}
+        )
+        assert response.status_code == 200
+
+        logs = self._failed_logs(client)
+
+        assert len(logs) == 1
+        assert logs[0]["operation"] == "start_task"
+        assert logs[0]["resource_id"] == 999
+        assert logs[0]["error_message"]

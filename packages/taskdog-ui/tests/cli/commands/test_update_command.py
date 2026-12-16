@@ -101,6 +101,20 @@ class TestUpdateCommand:
         call_kwargs = self.api_client.update_task.call_args[1]
         assert call_kwargs["status"] is not None
 
+    def test_update_status_is_case_insensitive(self):
+        """Test --status accepts lowercase like list --status does."""
+        mock_result = MagicMock()
+        mock_result.updated_fields = {"status": "IN_PROGRESS"}
+        self.api_client.update_task.return_value = mock_result
+
+        result = self.runner.invoke(
+            update_command, ["1", "--status", "in_progress"], obj=self.cli_context
+        )
+
+        assert result.exit_code == 0, result.output
+        call_kwargs = self.api_client.update_task.call_args[1]
+        assert call_kwargs["status"] == "IN_PROGRESS"
+
     def test_update_deadline(self):
         """Test updating task deadline."""
         # Setup

@@ -54,11 +54,14 @@ By default, schedules tasks with estimated_duration across weekdays only.
 Use --include-all-days to schedule on weekends and holidays too.
 Use --force to override existing schedules.
 
+-a/--algorithm and -m/--max-hours-per-day are required.
+
+\b
 Examples:
-  taskdog optimize                          # Optimize all schedulable tasks (weekdays only)
-  taskdog optimize 1 2 3                    # Optimize only tasks 1, 2, and 3
-  taskdog optimize 5 --force                # Force optimize task 5
-  taskdog optimize --include-all-days       # Include weekends and holidays
+  taskdog optimize -a greedy -m 8                     # Optimize all schedulable tasks
+  taskdog optimize 1 2 3 -a balanced -m 6             # Optimize only tasks 1, 2, and 3
+  taskdog optimize 5 -a greedy -m 8 --force           # Force optimize task 5
+  taskdog optimize -a greedy -m 8 --include-all-days  # Include weekends and holidays
 """,
 )
 @click.argument("task_ids", nargs=-1, type=int, required=False)

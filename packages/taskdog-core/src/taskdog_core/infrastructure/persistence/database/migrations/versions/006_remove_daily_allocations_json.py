@@ -86,32 +86,19 @@ def upgrade() -> None:
                 },
             )
 
-    # SQLite requires batch mode for column removal
-    # batch_alter_table recreates the table, which triggers ON DELETE CASCADE
-    # on task_tags foreign key. We must preserve and restore task_tags data.
-    task_tags_data = conn.execute(
-        sa.text("SELECT task_id, tag_id FROM task_tags")
-    ).fetchall()
-
+    # SQLite requires batch mode for column removal. The table rebuild does not
+    # cascade into task_tags, notes or daily_allocations because env.py turns
+    # foreign key enforcement off while migrations run.
     with op.batch_alter_table("tasks") as batch_op:
         batch_op.drop_column("daily_allocations")
 
-    # Restore task_tags data that was deleted by CASCADE
-    for task_id, tag_id in task_tags_data:
-        conn.execute(
-            sa.text(
-                "INSERT OR IGNORE INTO task_tags (task_id, tag_id) "
-                "VALUES (:task_id, :tag_id)"
-            ),
-            {"task_id": task_id, "tag_id": tag_id},
-        )
-
 
 def downgrade() -> None:
-    """Re-add the daily_allocations JSON column.
+    """Re-add the daily_allocations JSON column and backfill it.
 
-    WARNING: This will create an empty column. To restore data, you would need to
-    migrate from the daily_allocations table back to JSON format.
+    Each task's JSON mapping ({"YYYY-MM-DD": hours}) is rebuilt from the
+    normalized table, so the allocations survive the next downgrade step,
+    which drops that table.
     """
     # SQLite requires batch mode for column addition
     with op.batch_alter_table("tasks") as batch_op:
@@ -119,4 +106,19 @@ def downgrade() -> None:
             sa.Column(
                 "daily_allocations", sa.Text(), nullable=False, server_default="{}"
             )
+        )
+
+    conn = op.get_bind()
+    allocations: dict[int, dict[str, float]] = {}
+    for task_id, date_value, hours in conn.execute(
+        sa.text(
+            "SELECT task_id, date, hours FROM daily_allocations ORDER BY task_id, date"
+        )
+    ):
+        allocations.setdefault(task_id, {})[str(date_value)] = hours
+
+    for task_id, task_allocations in allocations.items():
+        conn.execute(
+            sa.text("UPDATE tasks SET daily_allocations = :allocations WHERE id = :id"),
+            {"allocations": json.dumps(task_allocations), "id": task_id},
         )

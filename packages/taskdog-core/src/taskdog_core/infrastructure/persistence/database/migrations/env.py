@@ -11,6 +11,7 @@ create separate databases.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 from alembic import context
@@ -19,7 +20,9 @@ from sqlalchemy import engine_from_config, pool
 from taskdog_core.infrastructure.persistence.database.models.task_model import Base
 
 if TYPE_CHECKING:
-    from sqlalchemy.engine import Engine
+    from collections.abc import Iterator
+
+    from sqlalchemy.engine import Connection, Engine
 
 # This is the Alembic Config object, which provides access to values
 # within the .ini file (or programmatic config) in use.
@@ -55,6 +58,37 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+@contextmanager
+def sqlite_foreign_keys_disabled(connection: Connection) -> Iterator[None]:
+    """Suspend SQLite foreign key enforcement while migrations run.
+
+    Batch-mode migrations rebuild a table by copying it, dropping the original
+    and renaming the copy. With enforcement on, dropping ``tasks`` fires
+    ON DELETE CASCADE and wipes every row that references it (task_tags,
+    notes, daily_allocations). SQLite ignores this pragma inside a
+    transaction, so it is toggled before the migration transactions begin and
+    restored afterwards, since the connection goes back to the pool.
+
+    Args:
+        connection: Connection the migrations will run on
+    """
+    if connection.dialect.name != "sqlite":
+        yield
+        return
+
+    was_enabled = bool(connection.exec_driver_sql("PRAGMA foreign_keys").scalar())
+    connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+    # End the transaction SQLAlchemy auto-began for the pragmas; otherwise
+    # Alembic treats it as an external transaction and never commits.
+    connection.commit()
+    try:
+        yield
+    finally:
+        if was_enabled:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            connection.commit()
+
+
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode.
 
@@ -76,7 +110,10 @@ def run_migrations_online() -> None:
         )
 
     # Use the engine to run migrations
-    with connectable.connect() as connection:
+    with (
+        connectable.connect() as connection,
+        sqlite_foreign_keys_disabled(connection),
+    ):
         context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():

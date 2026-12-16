@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 import click
 
+from taskdog.cli.error_handler import handle_task_errors
+
 if TYPE_CHECKING:
     from taskdog.cli.context import CliContext
 from taskdog_core.shared.constants import StatusVerbs
@@ -14,6 +16,7 @@ from taskdog_core.shared.constants import StatusVerbs
 @click.command(name="done", help="Mark task(s) as completed.")
 @click.argument("task_ids", nargs=-1, type=int, required=True)
 @click.pass_context
+@handle_task_errors("completing tasks")
 def done_command(ctx: click.Context, task_ids: tuple[int, ...]) -> None:
     """Mark task(s) as completed."""
     ctx_obj: CliContext = ctx.obj

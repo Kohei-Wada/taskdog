@@ -377,6 +377,13 @@ class SchedulingFailure(BaseModel):
     reason: str
 
 
+class ScheduledTask(BaseModel):
+    """A task that the optimizer scheduled."""
+
+    task_id: int
+    task_name: str
+
+
 class OptimizationSummary(BaseModel):
     """Summary of optimization results."""
 
@@ -394,6 +401,8 @@ class OptimizationResponse(BaseModel):
 
     summary: OptimizationSummary
     failures: list[SchedulingFailure] = Field(default_factory=list)
+    scheduled: list[ScheduledTask] = Field(default_factory=list)
+    daily_allocations: dict[date, float] = Field(default_factory=dict)
     message: str
 
 

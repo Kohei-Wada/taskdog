@@ -13,23 +13,17 @@ class TestEventHandlerRegistry:
         """Set up test fixtures."""
         self.notify = MagicMock()
         self.reload_tasks = MagicMock()
-        self.set_client_id = MagicMock()
-        self.get_client_id = MagicMock(return_value="test-client-id")
-
         # Import here to avoid circular import issues
         from taskdog.tui.services.event_handler_registry import EventHandlerRegistry
 
         self.registry = EventHandlerRegistry(
             notify=self.notify,
             reload_tasks=self.reload_tasks,
-            set_client_id=self.set_client_id,
-            get_client_id=self.get_client_id,
         )
 
     def test_handlers_registered(self) -> None:
         """Test that all expected handlers are registered."""
         expected_handlers = [
-            "connected",
             "task_created",
             "task_updated",
             "task_deleted",
@@ -39,18 +33,6 @@ class TestEventHandlerRegistry:
         ]
         for event_type in expected_handlers:
             assert event_type in self.registry._handlers
-
-    def test_dispatch_connected_sets_client_id(self) -> None:
-        """Test that connected event sets client ID in API client."""
-        message = {"type": "connected", "client_id": "new-client-id"}
-        self.registry.dispatch(message)
-        self.set_client_id.assert_called_once_with("new-client-id")
-
-    def test_dispatch_connected_without_client_id(self) -> None:
-        """Test that connected event without client_id doesn't fail."""
-        message = {"type": "connected"}
-        self.registry.dispatch(message)
-        self.set_client_id.assert_not_called()
 
     def test_dispatch_task_created_reloads_tasks(self) -> None:
         """Test that task_created event triggers task reload."""
@@ -128,56 +110,21 @@ class TestEventHandlerRegistry:
         self.registry.dispatch(message)
         self.notify.assert_not_called()
 
-    def test_source_client_id_hidden_when_same(self) -> None:
-        """Test that source client ID is not shown when same as this client."""
-        message = {
-            "type": "task_created",
-            "task_id": 1,
-            "task_name": "Task",
-            "source_client_id": "test-client-id",  # Same as get_client_id() return
-        }
-        self.registry.dispatch(message)
-        # The source should not be displayed in the notification
-        result = self.registry._get_display_source(message)
-        assert result is None
-
-    def test_source_client_id_shown_when_different(self) -> None:
-        """Test that source client ID is shown when different from this client."""
-        message = {
-            "type": "task_created",
-            "task_id": 1,
-            "task_name": "Task",
-            "source_client_id": "other-client-id",
-        }
-        result = self.registry._get_display_source(message)
-        assert result == "other-client-id"
-
-    def test_source_user_name_preferred_over_client_id(self) -> None:
-        """Test that source_user_name is preferred over source_client_id."""
-        message = {
-            "source_user_name": "John Doe",
-            "source_client_id": "other-client-id",
-        }
+    def test_source_user_name_is_display_source(self) -> None:
+        """Test that source_user_name is shown as the event source."""
+        message = {"source_user_name": "John Doe"}
         result = self.registry._get_display_source(message)
         assert result == "John Doe"
 
-    def test_source_user_name_empty_string_falls_back_to_client_id(self) -> None:
-        """Test that empty source_user_name falls back to client_id."""
+    @pytest.mark.parametrize("user_name", [None, ""], ids=["none", "empty"])
+    def test_source_client_id_is_never_display_source(self, user_name) -> None:
+        """Test that a source_client_id field is ignored (the server never sends one)."""
         message = {
-            "source_user_name": "",
+            "source_user_name": user_name,
             "source_client_id": "other-client-id",
         }
         result = self.registry._get_display_source(message)
-        assert result == "other-client-id"
-
-    def test_source_user_name_none_falls_back_to_client_id(self) -> None:
-        """Test that None source_user_name falls back to client_id."""
-        message = {
-            "source_user_name": None,
-            "source_client_id": "other-client-id",
-        }
-        result = self.registry._get_display_source(message)
-        assert result == "other-client-id"
+        assert result is None
 
     def test_build_task_message_with_all_params(self) -> None:
         """Test _build_task_message with all parameters."""
@@ -295,8 +242,6 @@ class TestWebSocketHandler:
         """Set up test fixtures."""
         self.notify = MagicMock()
         self.reload_tasks = MagicMock()
-        self.set_client_id = MagicMock()
-        self.get_client_id = MagicMock(return_value="test-client-id")
 
     def test_handle_message_delegates_to_registry(self) -> None:
         """Test that WebSocketHandler delegates to EventHandlerRegistry."""
@@ -305,11 +250,9 @@ class TestWebSocketHandler:
         handler = WebSocketHandler(
             notify=self.notify,
             reload_tasks=self.reload_tasks,
-            set_client_id=self.set_client_id,
-            get_client_id=self.get_client_id,
         )
-        message = {"type": "connected", "client_id": "new-client"}
+        message = {"type": "task_created", "task_id": 1, "task_name": "Task"}
 
         handler.handle_message(message)
 
-        self.set_client_id.assert_called_once_with("new-client")
+        self.reload_tasks.assert_called_once_with()

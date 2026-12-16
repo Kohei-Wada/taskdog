@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, status
 
+from taskdog_server.api.audit_helpers import audit_failures
 from taskdog_server.api.dependencies import (
     AuditLogControllerDep,
     AuthenticatedClientDep,
@@ -39,7 +40,11 @@ def get_task_notes(
     )
 
 
-@router.put("/{task_id}/notes", response_model=NotesResponse)
+@router.put(
+    "/{task_id}/notes",
+    response_model=NotesResponse,
+    dependencies=[audit_failures("update_notes")],
+)
 def update_task_notes(
     task_id: int,
     request: UpdateNotesRequest,
@@ -84,7 +89,11 @@ def update_task_notes(
     )
 
 
-@router.post("/{task_id}/notes/append", response_model=NotesResponse)
+@router.post(
+    "/{task_id}/notes/append",
+    response_model=NotesResponse,
+    dependencies=[audit_failures("append_notes")],
+)
 def append_task_note(
     task_id: int,
     request: AppendNotesRequest,
@@ -136,7 +145,11 @@ def append_task_note(
     )
 
 
-@router.delete("/{task_id}/notes", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{task_id}/notes",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[audit_failures("delete_notes")],
+)
 def delete_task_notes(
     task_id: int,
     controller: NotesControllerDep,
