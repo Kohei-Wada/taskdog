@@ -105,7 +105,8 @@ class TaskRepository(ABC):
         ``TaskQueryBuilder._build_date_filter_conditions``: deadline,
         planned_start, planned_end, actual_start and actual_end are combined
         with OR logic, and ``end_date`` is whole-day inclusive so a value that
-        carries a time on the boundary day still matches.
+        carries a time on the boundary day still matches. With both bounds, a
+        planned period that overlaps the range also matches.
 
         Args:
             task: Task whose date fields are inspected
@@ -130,7 +131,12 @@ class TaskRepository(ABC):
             if end_date is not None and value_date > end_date:
                 continue
             return True
-        return False
+        ps, pe = task.planned_start, task.planned_end
+        if start_date is None or end_date is None or ps is None or pe is None:
+            return False
+        ps_date = ps.date() if isinstance(ps, datetime) else ps
+        pe_date = pe.date() if isinstance(pe, datetime) else pe
+        return ps_date <= end_date and pe_date >= start_date
 
     def count_tasks(
         self,

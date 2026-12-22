@@ -3,8 +3,10 @@
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from fastapi import APIRouter, Query
+from pydantic import AfterValidator
 
 from taskdog_core.application.dto.query_inputs import ListTasksInput
+from taskdog_server.api.audit_helpers import audit_failures
 
 if TYPE_CHECKING:
     from taskdog_core.application.dto.task_dto import TaskSummaryDto
@@ -28,6 +30,7 @@ from taskdog_server.api.models.responses import (
     OptimizationSummary,
     PriorityDistribution,
     RescheduleStatisticsData,
+    ScheduledTask,
     SchedulingFailure,
     StatisticsResponse,
     TagStatisticsItem,
@@ -38,7 +41,7 @@ from taskdog_server.api.models.responses import (
     TrendData,
 )
 from taskdog_server.api.utils import parse_iso_date
-from taskdog_server.api.validators import MAX_TAG_FILTERS
+from taskdog_server.api.validators import MAX_TAG_FILTERS, validate_sort_key
 
 router = APIRouter()
 
@@ -194,15 +197,20 @@ def get_tag_statistics(
     """
     result = controller.get_tag_statistics()
 
-    # Convert DTO to response model
-    # Note: TagStatisticsOutput.tag_counts is a dict[str, int]
-    # completion_rate is not available in the DTO, so we set it to 0.0
     tags = [
-        TagStatisticsItem(tag=tag_name, count=count, completion_rate=0.0)
+        TagStatisticsItem(
+            tag=tag_name,
+            count=count,
+            completion_rate=result.completion_rates.get(tag_name, 0.0),
+        )
         for tag_name, count in result.tag_counts.items()
     ]
 
-    return TagStatisticsResponse(tags=tags, total_tags=result.total_tags)
+    return TagStatisticsResponse(
+        tags=tags,
+        total_tags=result.total_tags,
+        total_tagged_tasks=result.total_tagged_tasks,
+    )
 
 
 @router.get("/gantt", response_model=TaskListResponse)
@@ -240,7 +248,9 @@ def get_gantt_chart(
             "Filters tasks when no task filter dates are given."
         ),
     ] = None,
-    sort: Annotated[str, Query(description="Sort field")] = "deadline",
+    sort: Annotated[
+        str, Query(description="Sort field"), AfterValidator(validate_sort_key)
+    ] = "deadline",
     reverse: Annotated[bool, Query(description="Reverse sort order")] = False,
 ) -> TaskListResponse:
     """Get Gantt chart data with workload calculations.
@@ -299,7 +309,11 @@ def get_gantt_chart(
     return TaskListResponse.from_dto(result)
 
 
-@router.post("/optimize", response_model=OptimizationResponse)
+@router.post(
+    "/optimize",
+    response_model=OptimizationResponse,
+    dependencies=[audit_failures("optimize_schedule", resource_type="schedule")],
+)
 def optimize_schedule(
     request: OptimizeScheduleRequest,
     controller: AnalyticsControllerDep,
@@ -396,6 +410,11 @@ def optimize_schedule(
             algorithm=request.algorithm,
         ),
         failures=failures,
+        scheduled=[
+            ScheduledTask(task_id=t.id, task_name=t.name)
+            for t in result.successful_tasks
+        ],
+        daily_allocations=result.daily_allocations,
         message=message,
     )
 

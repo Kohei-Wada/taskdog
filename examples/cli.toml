@@ -148,6 +148,8 @@ workload_moderate_hours = 8.0
 # keeps its default key. Unknown ids are ignored with a warning on startup,
 # and a key that collides with another binding is reported at runtime.
 # Key strings follow Textual's syntax (e.g. "ctrl+s", "f5", "question_mark").
+# Remapped keys show up in the footer hints and the Keys panel (Ctrl+P -> Keys);
+# the help dialog text always describes the default keys.
 #
 # Binding ids and their default keys:
 #   quit                "q"        add                  "a"

@@ -1,11 +1,13 @@
 """Custom footer widget with keybindings, connection status, and search input."""
 
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from textual import events
 from textual.app import ComposeResult
-from textual.binding import Binding
+from textual.binding import ActiveBinding, Binding
 from textual.containers import Container, Horizontal
+from textual.content import Content
 from textual.message import Message
 from textual.reactive import reactive
 from textual.widgets import Input, Static
@@ -15,10 +17,77 @@ from taskdog.tui.events import SearchQueryChanged
 from taskdog.tui.widgets.base_widget import TUIWidget
 
 if TYPE_CHECKING:
+    from textual.screen import Screen
+
     from taskdog.tui.state import ConnectionStatus, TUIState
 
 # Constants
 SEARCH_INPUT_ID = "footer-search-input"
+
+# Remappable app bindings advertised in the footer hint line, in display order,
+# as (binding id, label). Keys are looked up from the live bindings so custom
+# cli.toml [keybindings] remaps are reflected.
+KEY_HINT_BINDINGS: tuple[tuple[str, str], ...] = (
+    ("add", "Add"),
+    ("start", "Start"),
+    ("done", "Done"),
+    ("quit", "Quit"),
+    ("show_help", "Help"),
+)
+# j/k are fixed (not remappable) table bindings.
+NAV_HINT_KEYS: tuple[str, ...] = ("j", "k")
+COMMAND_PALETTE_ACTIONS = frozenset({"command_palette", "app.command_palette"})
+
+
+def _key_hint(key_displays: list[str], label: str) -> Content:
+    """Render one hint with bold keys, e.g. "j/k Nav"."""
+    parts: list[str | tuple[str, str]] = []
+    for index, key in enumerate(key_displays):
+        if index:
+            parts.append("/")
+        parts.append((key, "bold"))
+    return Content.assemble(*parts, f" {label}")
+
+
+def format_key_hints(
+    active_bindings: Mapping[str, ActiveBinding],
+    get_key_display: Callable[[Binding], str],
+) -> Content:
+    """Render the footer key-hint line from the currently active bindings.
+
+    Keys are looked up per binding id, so remapped keys are shown instead of
+    the defaults. A hint whose binding is not active (for example a letter key
+    while the search input has focus) is left out rather than advertising a
+    key that does nothing. The line is assembled as Content rather than markup
+    so keys such as "[" or "\\" are displayed literally.
+
+    Args:
+        active_bindings: Screen's active bindings (key -> ActiveBinding).
+        get_key_display: Formats a binding's key, normally App.get_key_display.
+
+    Returns:
+        The footer hint line.
+    """
+    keys_by_id: dict[str, list[str]] = {}
+    palette_keys: list[str] = []
+    for active in active_bindings.values():
+        binding = active.binding
+        if binding.id:
+            keys_by_id.setdefault(binding.id, []).append(get_key_display(binding))
+        if binding.action in COMMAND_PALETTE_ACTIONS:
+            palette_keys.append(get_key_display(binding))
+
+    hints: list[Content] = []
+    if all(key in active_bindings for key in NAV_HINT_KEYS):
+        hints.append(_key_hint(list(NAV_HINT_KEYS), "Nav"))
+    hints.extend(
+        _key_hint(keys_by_id[binding_id], label)
+        for binding_id, label in KEY_HINT_BINDINGS
+        if binding_id in keys_by_id
+    )
+    if palette_keys:
+        hints.append(_key_hint(palette_keys, "Palette"))
+    return Content.assemble(" ", Content("  ").join(hints))
 
 
 def format_mode_badges(
@@ -100,10 +169,8 @@ class CustomFooter(Container, TUIWidget):
         """
         # Row 1: Status bar (keybindings + mode badges + connection status)
         with Horizontal(id="footer-status-row"):
-            yield Static(
-                " [bold]j[/]/[bold]k[/] Nav  [bold]a[/] Add  [bold]s[/] Start  [bold]d[/] Done  [bold]q[/] Quit  [bold]?[/] Help  [bold]Ctrl+P[/] Palette",
-                id="footer-keybindings",
-            )
+            # Filled from the live bindings on mount (see _refresh_key_hints)
+            yield Static("", id="footer-keybindings")
             yield Static("", id="footer-mode-badges")
             yield Static("🔴 Offline", id="footer-connection-status")
 
@@ -132,10 +199,26 @@ class CustomFooter(Container, TUIWidget):
         # Initialize mode badges from current app state
         self.update_mode_badges(self.tui_app.state)
 
+        # Keep key hints in sync with focus changes and keymap updates
+        self.screen.bindings_updated_signal.subscribe(self, self._on_bindings_updated)
+        self._refresh_key_hints()
+
     def on_unmount(self) -> None:
         """Called when widget is unmounted from the DOM."""
         # Unsubscribe to prevent memory leaks
         self.tui_app.connection_manager.unsubscribe(self._on_connection_status_changed)
+        self.screen.bindings_updated_signal.unsubscribe(self)
+
+    def _on_bindings_updated(self, _screen: "Screen[Any]") -> None:
+        """Handle the screen's bindings_updated signal."""
+        self._refresh_key_hints()
+
+    def _refresh_key_hints(self) -> None:
+        """Re-render the key-hint line from the screen's active bindings."""
+        hints = self.query_one("#footer-keybindings", Static)
+        hints.update(
+            format_key_hints(self.screen.active_bindings, self.app.get_key_display)
+        )
 
     def _on_connection_status_changed(self, status: "ConnectionStatus") -> None:
         """Handle connection status change from ConnectionStatusManager.

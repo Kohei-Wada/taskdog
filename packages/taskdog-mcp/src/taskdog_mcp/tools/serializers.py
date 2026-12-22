@@ -9,7 +9,7 @@ from taskdog_core.shared.utils.datetime_parser import (
 )
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from datetime import date, datetime
 
 
 def iso(dt: datetime | None) -> str | None:
@@ -45,6 +45,17 @@ def parse_iso_datetime(
         ) from e
 
 
+def parse_iso_date(value: str | None, field_name: str | None = None) -> date | None:
+    """Parse an ISO date, or None when the value is empty.
+
+    A full datetime is accepted too; its time part is dropped.
+
+    Raises ValueError on malformed input (see parse_iso_datetime).
+    """
+    parsed = parse_iso_datetime(value, field_name)
+    return parsed.date() if parsed else None
+
+
 def str_list(values: Any) -> list[Any]:
     """Coerce an optional iterable to a list (empty when falsy)."""
     return list(values) if values else []
@@ -58,4 +69,18 @@ def task_result(task: Any, message: str, **extra: Any) -> dict[str, Any]:
         "status": task.status.value,
         **extra,
         "message": message,
+    }
+
+
+def task_summary(task: Any) -> dict[str, Any]:
+    """Compact task representation used by the list tools."""
+    return {
+        "id": task.id,
+        "name": task.name,
+        "status": task.status.value,
+        "priority": task.priority,
+        "deadline": iso(task.deadline),
+        "tags": str_list(task.tags),
+        "estimated_duration": task.estimated_duration,
+        "is_archived": task.is_archived,
     }

@@ -139,6 +139,24 @@ class TestAnalyticsRouter:
         assert "frontend" in tag_names
         assert "database" in tag_names
 
+    def test_get_tag_statistics_reports_completion_rate_and_tagged_tasks(
+        self, client, task_factory
+    ):
+        """Test tag statistics include per-tag completion rate and tagged count."""
+        task_factory.create(
+            name="Done", priority=1, tags=["backend"], status=TaskStatus.COMPLETED
+        )
+        task_factory.create(name="Open", priority=1, tags=["backend", "api"])
+        task_factory.create(name="Untagged", priority=1)
+
+        response = client.get("/api/v1/tags/statistics")
+
+        assert response.status_code == 200
+        data = response.json()
+        rates = {item["tag"]: item["completion_rate"] for item in data["tags"]}
+        assert rates == {"backend": 0.5, "api": 0.0}
+        assert data["total_tagged_tasks"] == 2
+
     # ===== GET /gantt Tests =====
 
     def test_get_gantt_chart_with_no_tasks(self, client):
@@ -341,6 +359,13 @@ class TestAnalyticsRouter:
         assert response2.status_code == 200
         assert len(response2.json()["tasks"]) == 1  # Archived included
 
+    def test_get_gantt_chart_rejects_unknown_sort_key(self, client):
+        """Test an unknown sort key is a 422 listing the valid keys, not a 500."""
+        response = client.get("/api/v1/gantt?sort=bogus")
+
+        assert response.status_code == 422
+        assert "deadline" in response.text
+
     def test_get_gantt_chart_with_sorting(self, client, task_factory):
         """Test getting Gantt chart data with sorting."""
         # Arrange - create tasks with different deadlines
@@ -371,7 +396,7 @@ class TestAnalyticsRouter:
     def test_optimize_schedule_success(self, client, task_factory):
         """Test successful schedule optimization."""
         # Arrange - create tasks to optimize
-        task_factory.create(
+        task = task_factory.create(
             name="Task to Optimize",
             priority=1,
             estimated_duration=8.0,
@@ -395,6 +420,20 @@ class TestAnalyticsRouter:
         assert "failures" in data
         assert "message" in data
         assert data["summary"]["algorithm"] == "greedy"
+        assert data["scheduled"] == [
+            {"task_id": task.id, "task_name": "Task to Optimize"}
+        ]
+        assert sum(data["daily_allocations"].values()) == 8.0
+
+    def test_optimize_schedule_rejects_unknown_algorithm(self, client):
+        """Test an unknown algorithm is a 422 listing the valid ones, not a 500."""
+        response = client.post(
+            "/api/v1/optimize",
+            json={"algorithm": "bogus", "max_hours_per_day": 6.0},
+        )
+
+        assert response.status_code == 422
+        assert "greedy" in response.text
 
     def test_optimize_schedule_with_required_fields(self, client, task_factory):
         """Test schedule optimization with required parameters."""

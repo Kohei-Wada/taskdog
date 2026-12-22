@@ -260,7 +260,9 @@ class TaskStatisticsCalculator:
         tasks_with_deadline = [
             t
             for t in tasks
-            if t.deadline is not None and t.actual_end is not None and t.is_finished
+            if t.deadline is not None
+            and t.actual_end is not None
+            and t.status == TaskStatus.COMPLETED
         ]
 
         if not tasks_with_deadline:
@@ -354,7 +356,9 @@ class TaskStatisticsCalculator:
     def _calculate_activity_patterns(
         self, tasks: list[Task]
     ) -> ActivityPatternStatistics | None:
-        tasks_with_end = [t for t in tasks if t.actual_end and t.is_finished]
+        tasks_with_end = [
+            t for t in tasks if t.actual_end and t.status == TaskStatus.COMPLETED
+        ]
 
         if not tasks_with_end:
             return None
@@ -399,7 +403,7 @@ class TaskStatisticsCalculator:
         monthly_trend: dict[str, int] = defaultdict(int)
 
         for task in tasks:
-            if task.actual_end and task.is_finished:
+            if task.actual_end and task.status == TaskStatus.COMPLETED:
                 end_dt = task.actual_end
 
                 # Count for last N days

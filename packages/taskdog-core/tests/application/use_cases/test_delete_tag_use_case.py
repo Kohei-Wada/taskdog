@@ -9,6 +9,7 @@ from taskdog_core.application.use_cases.create_task import CreateTaskUseCase
 from taskdog_core.application.use_cases.delete_tag import DeleteTagUseCase
 from taskdog_core.application.use_cases.set_task_tags import SetTaskTagsUseCase
 from taskdog_core.domain.exceptions.tag_exceptions import TagNotFoundException
+from tests.helpers.time_provider import FakeTimeProvider
 
 
 class TestDeleteTagUseCase:
@@ -22,7 +23,7 @@ class TestDeleteTagUseCase:
         self.set_tags_use_case = SetTaskTagsUseCase(self.repository)
 
         # Create test tasks with tags
-        create_use_case = CreateTaskUseCase(self.repository)
+        create_use_case = CreateTaskUseCase(self.repository, FakeTimeProvider())
         self.task1 = create_use_case.execute(CreateTaskInput(name="Task 1", priority=1))
         self.task2 = create_use_case.execute(CreateTaskInput(name="Task 2", priority=1))
 

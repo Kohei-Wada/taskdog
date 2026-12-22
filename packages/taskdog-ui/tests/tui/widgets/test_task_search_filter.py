@@ -114,6 +114,11 @@ class TestTaskSearchFilter:
         assert filtered[0].id == 5
         assert filtered[0].is_fixed is True
 
+    def test_none_does_not_match_tasks_without_priority(self):
+        """Test a missing priority is not searchable as the text 'None'."""
+        tasks = [Task(id=10, name="No priority task", priority=None)]
+        assert self.filter.filter(tasks, "none") == []
+
     def test_filter_partial_match(self):
         """Test partial string matching."""
         # Search for "bug" should match tasks with "bug" in name
@@ -271,6 +276,11 @@ class TestTaskSearchFilterExclusion:
         assert len(filtered) == 4
         filtered_ids = {task.id for task in filtered}
         assert filtered_ids == {1, 2, 4, 5}
+
+    def test_exclude_status_explicit_is_case_insensitive(self):
+        """Test !status:value matches the status regardless of case."""
+        filtered = self.filter.filter(self.tasks, "!status:completed")
+        assert {task.id for task in filtered} == {1, 2, 4, 5}
 
     def test_exclude_tag(self):
         """Test !tag:tagname excludes tasks with specific tag."""

@@ -20,6 +20,10 @@ down_revision: str | None = "002_remove_actual_daily_hours"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+# Priority given to tasks without one when restoring the NOT NULL constraint.
+# Matches the default_priority setting that existed before this migration.
+LEGACY_DEFAULT_PRIORITY = 5
+
 
 def upgrade() -> None:
     """Make the priority column nullable.
@@ -38,10 +42,13 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Restore priority column to NOT NULL.
 
-    Note: This will fail if there are any NULL priority values in the database.
-    To safely downgrade, first update all NULL priorities to a default value:
-        UPDATE tasks SET priority = 5 WHERE priority IS NULL;
+    Tasks without a priority get LEGACY_DEFAULT_PRIORITY first, since the
+    constraint cannot be restored while NULL values remain.
     """
+    op.get_bind().execute(
+        sa.text("UPDATE tasks SET priority = :priority WHERE priority IS NULL"),
+        {"priority": LEGACY_DEFAULT_PRIORITY},
+    )
     with op.batch_alter_table("tasks") as batch_op:
         batch_op.alter_column(
             "priority",
