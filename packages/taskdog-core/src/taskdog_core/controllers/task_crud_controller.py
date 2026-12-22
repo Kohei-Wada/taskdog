@@ -129,6 +129,7 @@ class TaskCrudController(BaseTaskController):
         estimated_duration: float | Clear | None = None,
         is_fixed: bool | None = None,
         tags: list[str] | None = None,
+        expected_version: int | None = None,
     ) -> TaskUpdateOutput:
         """Update task fields.
 
@@ -169,6 +170,7 @@ class TaskCrudController(BaseTaskController):
             estimated_duration=estimated_duration,
             is_fixed=is_fixed,
             tags=tags,
+            expected_version=expected_version,
         )
         result = use_case.execute(request)
 

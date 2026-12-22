@@ -36,6 +36,10 @@ class SetTaskTagsUseCase(UseCase[SetTaskTagsInput, TaskOperationOutput]):
             TaskValidationError: If tags violate the Task entity's tag invariants
                 (empty strings, duplicates, too many tags, or a tag that is too long)
         """
+        return self._run_with_conflict_retry(lambda: self._execute_once(input_dto))
+
+    def _execute_once(self, input_dto: SetTaskTagsInput) -> TaskOperationOutput:
+        """Read, replace tags, and save once."""
         task = self._get_task_or_raise(self.repository, input_dto.task_id)
 
         # Rebuild task to trigger __post_init__ validation (Always-Valid Entity).

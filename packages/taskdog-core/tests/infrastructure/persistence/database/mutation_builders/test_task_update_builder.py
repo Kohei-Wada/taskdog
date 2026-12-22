@@ -7,6 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from taskdog_core.domain.entities.task import Task, TaskStatus
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 from taskdog_core.infrastructure.persistence.database.models import TaskModel
 from taskdog_core.infrastructure.persistence.database.models.task_model import Base
 from taskdog_core.infrastructure.persistence.database.mutation_builders import (
@@ -159,3 +160,35 @@ class TestTaskUpdateBuilder:
             assert initial_model.status == "IN_PROGRESS"
             assert initial_model.estimated_duration == 15.0
             assert initial_model.is_fixed is True
+            assert initial_model.version == 2
+
+    def test_update_task_raises_conflict_error_on_version_mismatch(self):
+        """Test that update_task raises ConflictError when expected version mismatches."""
+        initial_model = TaskModel(
+            id=1,
+            name="Current",
+            priority=5,
+            status="PENDING",
+            created_at=datetime.now(),
+            updated_at=datetime.now(),
+            version=2,
+        )
+        stale_task = Task(
+            id=1,
+            name="Stale Update",
+            priority=10,
+            status=TaskStatus.PENDING,
+            tags=[],
+            version=1,
+        )
+
+        with self.Session() as session:
+            session.add(initial_model)
+            session.flush()
+
+            builder = TaskUpdateBuilder(session, self.mapper, FakeTimeProvider())
+            with pytest.raises(ConflictError) as exc_info:
+                builder.update_task(initial_model, stale_task)
+
+            assert exc_info.value.task_id == 1
+            assert exc_info.value.expected_version == 1

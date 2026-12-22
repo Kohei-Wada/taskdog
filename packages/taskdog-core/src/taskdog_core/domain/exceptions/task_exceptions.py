@@ -19,6 +19,30 @@ class TaskNotFoundException(TaskError):
             super().__init__(f"Task with ID {task_id} not found")
 
 
+class ConflictError(TaskError):
+    """Raised when an optimistic locking conflict occurs on task update."""
+
+    def __init__(
+        self,
+        task_id: int | None = None,
+        expected_version: int | None = None,
+        *,
+        detail: str | None = None,
+    ) -> None:
+        self.task_id = task_id
+        self.expected_version = expected_version
+        if detail is not None:
+            super().__init__(detail)
+        elif task_id is not None:
+            msg = f"Conflict updating task {task_id}"
+            if expected_version is not None:
+                msg += f" (expected version {expected_version})"
+            msg += ": task was modified concurrently"
+            super().__init__(msg)
+        else:
+            super().__init__("Task conflict: task was modified concurrently")
+
+
 class TaskValidationError(TaskError):
     """Raised when task validation fails."""
 

@@ -38,6 +38,7 @@ class TaskFieldsBase(BaseModel):
     tags: list[str] = Field(default_factory=list)
     is_fixed: bool = False
     is_archived: bool = False
+    version: int = 1
     daily_allocations: dict[str, float] = Field(default_factory=dict)
 
     @field_validator("daily_allocations", mode="before")

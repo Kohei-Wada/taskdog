@@ -39,6 +39,7 @@ class UpdateTaskInput:
         estimated_duration: New estimated duration, or CLEAR (optional)
         is_fixed: Whether task is fixed (optional)
         tags: New tags list (optional)
+        expected_version: Expected task version for optimistic locking (optional)
     """
 
     task_id: int
@@ -51,3 +52,4 @@ class UpdateTaskInput:
     estimated_duration: float | Clear | None = None
     is_fixed: bool | None = None
     tags: list[str] | None = None
+    expected_version: int | None = None

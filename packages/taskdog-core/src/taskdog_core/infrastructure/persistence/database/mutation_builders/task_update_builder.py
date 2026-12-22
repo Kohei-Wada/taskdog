@@ -4,9 +4,11 @@ This builder handles updates to existing task records in the database,
 applying changes from Task entities to TaskModel ORM objects.
 """
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from taskdog_core.domain.entities.task import Task
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 from taskdog_core.domain.services.time_provider import ITimeProvider
 from taskdog_core.infrastructure.persistence.database.models import TaskModel
 from taskdog_core.infrastructure.persistence.mappers.task_db_mapper import TaskDbMapper
@@ -41,17 +43,40 @@ class TaskUpdateBuilder:
         self._time_provider = time_provider
 
     def update_task(self, model: TaskModel, task: Task) -> None:
-        """Update an existing task model with Task entity data.
+        """Update an existing task model with Task entity data using optimistic locking.
+
+        Issues a conditional UPDATE checking ``version == expected`` and
+        atomically increments ``version`` by 1.
 
         Args:
             model: Existing TaskModel ORM object to update
-            task: Task entity with updated data
+            task: Task entity with updated data (carries expected version)
+
+        Raises:
+            ConflictError: If the row was modified concurrently (version mismatch)
 
         Note:
-            - Updates the model in-place
             - Automatically sets updated_at timestamp
-            - Changes are tracked by SQLAlchemy session but not committed
+            - Changes are executed in the session transaction but not committed
             - Call session.commit() to persist the change
         """
-        self._mapper.update_model(model, task)
-        model.updated_at = self._time_provider.now()
+        task_id = task.id if task.id is not None else model.id
+        expected_version = task.version
+        values = self._mapper.to_dict(task)
+        values.pop("id", None)
+        values.pop("version", None)
+        values["updated_at"] = self._time_provider.now()
+        values["version"] = TaskModel.version + 1
+
+        stmt = (
+            update(TaskModel)
+            .where(TaskModel.id == task_id, TaskModel.version == expected_version)
+            .values(**values)
+        )
+        result = self._session.execute(stmt)
+        if result.rowcount == 0:  # type: ignore[attr-defined]
+            raise ConflictError(task_id, expected_version)
+
+        # Expire ORM state so subsequent reads see the updated DB row and
+        # session.commit() does not issue a redundant unversioned UPDATE.
+        self._session.expire(model)

@@ -15,6 +15,7 @@ from taskdog_core.application.use_cases.lifecycle_registry import LIFECYCLE_USE_
 from taskdog_core.application.use_cases.remove_task import RemoveTaskUseCase
 from taskdog_core.application.use_cases.restore_task import RestoreTaskUseCase
 from taskdog_core.domain.exceptions.task_exceptions import (
+    ConflictError,
     TaskAlreadyFinishedError,
     TaskNotFoundException,
     TaskNotStartedError,
@@ -24,6 +25,7 @@ from taskdog_core.domain.repositories.task_repository import TaskRepository
 from taskdog_core.domain.services.time_provider import ITimeProvider
 
 _TASK_ERRORS = (
+    ConflictError,
     TaskNotFoundException,
     TaskValidationError,
     TaskAlreadyFinishedError,

@@ -49,6 +49,7 @@ class TaskOperationOutput(BaseModel):
     tags: list[str] = []
     is_fixed: bool = False
     is_archived: bool = False
+    version: int = 1
     actual_duration_hours: float | None = None
     daily_allocations: dict[str, float] = {}
 
@@ -85,6 +86,7 @@ class TaskOperationOutput(BaseModel):
             tags=task.tags,
             is_fixed=task.is_fixed,
             is_archived=task.is_archived,
+            version=task.version,
             actual_duration_hours=task.actual_duration_hours,
             daily_allocations={
                 date.isoformat(): hours
