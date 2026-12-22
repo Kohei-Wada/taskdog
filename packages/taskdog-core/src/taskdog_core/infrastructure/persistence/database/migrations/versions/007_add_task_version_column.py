@@ -2,7 +2,7 @@
 
 Revision ID: 007_add_task_version_column
 Revises: 006_remove_daily_allocations_json
-Create Date: 2026-06-04
+Create Date: 2026-11-30
 
 This migration adds an integer ``version`` column (default 1) to the ``tasks``
 table to support optimistic locking on updates and detect concurrent writes.
@@ -42,20 +42,5 @@ def downgrade() -> None:
     if "version" not in columns:
         return
 
-    # batch_alter_table recreates the table on SQLite, which triggers
-    # ON DELETE CASCADE on task_tags; preserve and restore task_tags rows.
-    task_tags_data = conn.execute(
-        sa.text("SELECT task_id, tag_id FROM task_tags")
-    ).fetchall()
-
     with op.batch_alter_table("tasks") as batch_op:
         batch_op.drop_column("version")
-
-    for task_id, tag_id in task_tags_data:
-        conn.execute(
-            sa.text(
-                "INSERT OR IGNORE INTO task_tags (task_id, tag_id) "
-                "VALUES (:task_id, :tag_id)"
-            ),
-            {"task_id": task_id, "tag_id": tag_id},
-        )
