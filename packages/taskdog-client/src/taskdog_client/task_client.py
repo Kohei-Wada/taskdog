@@ -13,10 +13,6 @@ from taskdog_core.application.dto.update_task_input import Clear
 from taskdog_core.application.dto.update_task_output import TaskUpdateOutput
 
 
-def _datetime_or_null(value: datetime | Clear) -> str | None:
-    return None if isinstance(value, Clear) else value.isoformat()
-
-
 class TaskClient:
     """Client for task CRUD operations.
 
@@ -106,29 +102,28 @@ class TaskClient:
         Returns:
             Dictionary with non-None fields; CLEAR becomes an explicit null
         """
+        fields: dict[str, Any] = {
+            "name": name,
+            "priority": priority,
+            "status": status,
+            "planned_start": planned_start,
+            "planned_end": planned_end,
+            "deadline": deadline,
+            "estimated_duration": estimated_duration,
+            "is_fixed": is_fixed,
+            "tags": tags,
+            "expected_version": expected_version,
+        }
         payload: dict[str, Any] = {}
-        if name is not None:
-            payload["name"] = name
-        if priority is not None:
-            payload["priority"] = priority
-        if status is not None:
-            payload["status"] = status
-        if planned_start is not None:
-            payload["planned_start"] = _datetime_or_null(planned_start)
-        if planned_end is not None:
-            payload["planned_end"] = _datetime_or_null(planned_end)
-        if deadline is not None:
-            payload["deadline"] = _datetime_or_null(deadline)
-        if estimated_duration is not None:
-            payload["estimated_duration"] = (
-                None if isinstance(estimated_duration, Clear) else estimated_duration
-            )
-        if is_fixed is not None:
-            payload["is_fixed"] = is_fixed
-        if tags is not None:
-            payload["tags"] = tags
-        if expected_version is not None:
-            payload["expected_version"] = expected_version
+        for key, value in fields.items():
+            if value is None:
+                continue
+            if isinstance(value, Clear):
+                payload[key] = None
+            elif isinstance(value, datetime):
+                payload[key] = value.isoformat()
+            else:
+                payload[key] = value
         return payload
 
     def update_task(
