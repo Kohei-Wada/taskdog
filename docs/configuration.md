@@ -8,7 +8,7 @@ Taskdog reads one TOML file per component from `$XDG_CONFIG_HOME/taskdog/` (fall
 
 | File | Read by | Sections |
 | ---- | ------- | -------- |
-| `core.toml` | server | `[region]`, `[storage]` |
+| `core.toml` | server | `[region]`, `[storage]`, `[notes]` |
 | `server.toml` | server | `[auth]` |
 | `cli.toml` | CLI/TUI | `[api]`, `[ui]`, `[input_defaults]`, `[notes]`, `[gantt]`, `[keybindings]` |
 | `mcp.toml` | MCP server | `[api]` |
@@ -130,6 +130,28 @@ country = "JP"                 # ISO 3166-1 alpha-2 country code
 - When set, the optimizer will avoid scheduling tasks on national holidays for the specified country.
 - Requires internet connection to fetch holiday data on first use (cached locally).
 
+### Note Template (server)
+
+The `[notes]` section of `core.toml` gives every new task a note, however it is
+created (CLI, TUI, MCP or the HTTP API).
+
+```toml
+# ~/.config/taskdog/core.toml
+[notes]
+template = "~/.config/taskdog/note_template.md"
+```
+
+**Fields:**
+
+- `template` (string, optional) - Path to a Markdown file on the server's machine.
+  - Variables: `{{task_id}}`, `{{task_name}}`, `{{priority}}`, `{{status}}`,
+    `{{deadline}}`, `{{estimated_duration}}`, `{{tags}}`, `{{created_at}}`
+  - Default: `None` (new tasks start without a note)
+  - If the file cannot be read, the task is still created and the server logs a warning.
+
+The `[notes]` section of `cli.toml` only fills the editor when you open a task
+that has no note yet.
+
 ### Storage Settings
 
 The `[storage]` section of `core.toml` configures data persistence.
@@ -184,6 +206,7 @@ These variables override core configuration (core.toml):
 | `TASKDOG_REGION_COUNTRY` | string | `None` | ISO 3166-1 alpha-2 country code |
 | `TASKDOG_STORAGE_BACKEND` | string | `"sqlite"` | Storage backend type |
 | `TASKDOG_STORAGE_DATABASE_URL` | string | XDG path | Database file location |
+| `TASKDOG_NOTES_TEMPLATE` | string | `None` | Note template file for new tasks |
 
 **Example:**
 

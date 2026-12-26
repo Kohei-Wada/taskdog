@@ -234,3 +234,24 @@ class TestConfigManagerEnvVars:
         # Should use defaults
         assert config.region.country is None
         assert config.storage.backend == "sqlite"
+
+
+class TestConfigManagerNotes:
+    """The [notes] section of core.toml."""
+
+    def test_template_from_file_and_env_override(self, tmp_path):
+        """The file sets the template and the environment variable wins."""
+        config_path = tmp_path / "core.toml"
+        config_path.write_text('[notes]\ntemplate = "~/a.md"\n', encoding="utf-8")
+
+        with patch.dict(os.environ, {}, clear=True):
+            assert ConfigManager.load(config_path).notes.template == "~/a.md"
+            os.environ["TASKDOG_NOTES_TEMPLATE"] = "/b.md"
+            assert ConfigManager.load(config_path).notes.template == "/b.md"
+
+    def test_no_template_by_default(self, tmp_path):
+        """Without the setting there is no template."""
+        with patch.dict(os.environ, {}, clear=True):
+            config = ConfigManager.load(tmp_path / "missing.toml")
+
+        assert config.notes.template is None

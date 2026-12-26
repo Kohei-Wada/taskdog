@@ -112,16 +112,30 @@ class StorageConfig:
 
 
 @dataclass(frozen=True)
+class NotesConfig:
+    """Task notes configuration.
+
+    Attributes:
+        template: Path to a note template file applied to newly created tasks
+                  None means new tasks start without a note
+    """
+
+    template: str | None = None
+
+
+@dataclass(frozen=True)
 class Config:
     """Taskdog configuration.
 
     Attributes:
         region: Region-related settings (holidays, etc.)
         storage: Storage backend settings
+        notes: Task notes settings
     """
 
     region: RegionConfig = field(default_factory=RegionConfig)
     storage: StorageConfig = field(default_factory=StorageConfig)
+    notes: NotesConfig = field(default_factory=NotesConfig)
 
 
 class ConfigManager:
@@ -152,6 +166,7 @@ class ConfigManager:
         # Parse sections with fallback to defaults, then apply env overrides
         region_data = toml_data.get("region", {})
         storage_data = toml_data.get("storage", {})
+        notes_data = toml_data.get("notes", {})
 
         return Config(
             region=RegionConfig(
@@ -170,6 +185,13 @@ class ConfigManager:
                 database_url=ConfigLoader.get_env(
                     "STORAGE_DATABASE_URL",
                     storage_data.get("database_url"),
+                    str,
+                ),
+            ),
+            notes=NotesConfig(
+                template=ConfigLoader.get_env(
+                    "NOTES_TEMPLATE",
+                    notes_data.get("template"),
                     str,
                 ),
             ),
