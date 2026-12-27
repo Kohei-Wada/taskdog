@@ -1,6 +1,7 @@
 """Tests for TimelinePresenter."""
 
 from datetime import date, datetime, time
+from unittest.mock import patch
 
 import pytest
 
@@ -286,6 +287,55 @@ class TestTimelinePresenter:
         row = result.rows[0]
         assert row.actual_start == time(0, 0)
         assert row.actual_end == time(2, 0)
+
+    @pytest.mark.parametrize(
+        ("target_date", "expected"),
+        [
+            (date(2026, 1, 29), None),
+            (date(2026, 1, 30), (time(22, 0), time(23, 59, 59))),
+            (date(2026, 1, 31), (time(0, 0), time(23, 59, 59))),
+            (date(2026, 2, 1), (time(0, 0), time(10, 30))),
+            (date(2026, 2, 2), None),
+        ],
+        ids=["before", "start_day", "day_between", "today", "future"],
+    )
+    def test_present_in_progress_task_spanning_multiple_days(
+        self, target_date, expected
+    ):
+        """Test that an unfinished task shows on every day up to now."""
+        task_list = self._create_task_list_output(
+            [
+                self._create_task_row_dto(
+                    1,
+                    "Long Task",
+                    TaskStatus.IN_PROGRESS,
+                    datetime(2026, 1, 30, 22, 0),
+                ),
+            ]
+        )
+
+        with patch("taskdog.presenters.timeline_presenter.datetime") as mock_dt:
+            mock_dt.now.return_value = datetime(2026, 2, 1, 10, 30)
+            result = self.presenter.present(task_list, target_date)
+
+        times = [(row.actual_start, row.actual_end) for row in result.rows]
+        assert times == ([expected] if expected else [])
+
+    def test_present_finished_task_without_end_only_on_start_day(self):
+        """Test that a finished task with its end cleared does not run on."""
+        task_list = self._create_task_list_output(
+            [
+                self._create_task_row_dto(
+                    1,
+                    "No End",
+                    TaskStatus.COMPLETED,
+                    datetime(2026, 1, 30, 22, 0),
+                ),
+            ]
+        )
+
+        assert self.presenter.present(task_list, date(2026, 1, 30)).task_count == 1
+        assert self.presenter.present(task_list, date(2026, 1, 31)).is_empty()
 
 
 class TestTimelinePresenterWorkTimes:

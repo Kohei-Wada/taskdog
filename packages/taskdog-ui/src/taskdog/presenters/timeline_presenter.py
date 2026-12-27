@@ -102,19 +102,13 @@ class TimelinePresenter:
         if actual_start is None:
             return None
 
-        # For IN_PROGRESS tasks, use "now" as end time if on target date
         if actual_end is None:
-            if actual_start.date() == target_date:
-                # Task started today and still in progress
-                now = datetime.now()
-                if now.date() == target_date:
-                    actual_end = now
-                else:
-                    # Started today but we're looking at a past date?
-                    # Use end of day
-                    actual_end = datetime.combine(target_date, time(23, 59, 59))
-            else:
+            # An IN_PROGRESS task runs until now, on every day since it started.
+            # A finished one without an end only shows on its start day.
+            is_in_progress = task_row.status.value == TaskStatus.IN_PROGRESS.value
+            if not is_in_progress and actual_start.date() != target_date:
                 return None
+            actual_end = datetime.now()
 
         # Calculate the overlap with the target date
         start_time, end_time = self._get_work_times_on_date(
