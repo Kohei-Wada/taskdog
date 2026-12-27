@@ -23,10 +23,15 @@ from taskdog_core.application.use_cases.restore_task import RestoreTaskUseCase
 from taskdog_core.application.use_cases.update_task import UpdateTaskUseCase
 from taskdog_core.controllers.base_controller import BaseTaskController
 from taskdog_core.domain.entities.task import TaskStatus
+from taskdog_core.domain.repositories.notes_repository import NotesRepository
 from taskdog_core.domain.repositories.task_repository import TaskRepository
 from taskdog_core.domain.services.holiday_checker import IHolidayChecker
 from taskdog_core.domain.services.time_provider import ITimeProvider
 from taskdog_core.shared.config_manager import Config
+from taskdog_core.shared.note_template import (
+    expand_note_template,
+    read_note_template,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +59,7 @@ class TaskCrudController(BaseTaskController):
         config: Config,
         time_provider: ITimeProvider,
         holiday_checker: IHolidayChecker | None = None,
+        notes_repository: NotesRepository | None = None,
     ):
         """Initialize the CRUD controller.
 
@@ -62,10 +68,13 @@ class TaskCrudController(BaseTaskController):
             config: Application configuration
             time_provider: Provider for status-change timestamps
             holiday_checker: Holiday checker for workload calculations (optional)
+            notes_repository: Where the note template of a new task is written
+                              (optional, without it no template is applied)
         """
         super().__init__(repository, config)
         self._time_provider = time_provider
         self._holiday_checker = holiday_checker
+        self._notes_repository = notes_repository
 
     def create_task(
         self,
@@ -112,10 +121,34 @@ class TaskCrudController(BaseTaskController):
             tags=tags,
         )
         result = use_case.execute(request)
+        self._apply_note_template(result)
 
         logger.info(f"Task created successfully: id={result.id}")
 
         return result
+
+    def _apply_note_template(self, task: TaskOperationOutput) -> None:
+        """Give a new task the configured note template as its note.
+
+        A template that cannot be read is logged and skipped, so it never stops
+        a task from being created.
+
+        Args:
+            task: The task that was just created
+        """
+        if self._notes_repository is None or not self.config.notes.template:
+            return
+
+        template = read_note_template(self.config.notes.template)
+        if template is None:
+            logger.warning(
+                f"Cannot read note template '{self.config.notes.template}', "
+                f"task {task.id} starts without a note"
+            )
+            return
+
+        content = expand_note_template(template, task, self._time_provider.now())
+        self._notes_repository.write_notes(task.id, content)
 
     def update_task(
         self,

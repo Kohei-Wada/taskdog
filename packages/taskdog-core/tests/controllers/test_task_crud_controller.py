@@ -6,6 +6,8 @@ import pytest
 
 from taskdog_core.controllers.task_crud_controller import TaskCrudController
 from taskdog_core.domain.entities.task import TaskStatus
+from taskdog_core.shared.config_manager import Config, NotesConfig
+from tests.fixtures.repositories import InMemoryNotesRepository
 from tests.helpers.time_provider import FakeTimeProvider
 
 
@@ -157,3 +159,53 @@ class TestTaskCrudController:
 
         # Assert - HolidayChecker should be None when not provided
         assert controller._holiday_checker is None
+
+
+class TestTaskCrudControllerNoteTemplate:
+    """The configured note template is written when a task is created."""
+
+    @pytest.fixture(autouse=True)
+    def setup(self, repository, tmp_path):
+        """Set up a controller that can write notes."""
+        self.template_path = tmp_path / "note_template.md"
+        self.notes_repository = InMemoryNotesRepository()
+        self.config = Config(notes=NotesConfig(template=str(self.template_path)))
+        self.controller = TaskCrudController(
+            repository=repository,
+            config=self.config,
+            time_provider=FakeTimeProvider(),
+            notes_repository=self.notes_repository,
+        )
+
+    def test_new_task_gets_the_expanded_template(self):
+        """Variables are filled in from the task that was created."""
+        self.template_path.write_text(
+            "# {{task_id}} {{task_name}}\n{{status}} [{{priority}}] {{tags}}",
+            encoding="utf-8",
+        )
+
+        result = self.controller.create_task(name="Write docs", tags=["a", "b"])
+
+        assert self.notes_repository.read_notes(result.id) == (
+            f"# {result.id} Write docs\nPENDING [] a, b"
+        )
+
+    def test_missing_template_file_still_creates_the_task(self):
+        """A wrong path leaves the note empty instead of failing."""
+        result = self.controller.create_task(name="Task")
+
+        assert result.id is not None
+        assert not self.notes_repository.has_notes(result.id)
+
+    def test_no_template_configured_writes_no_note(self, repository):
+        """Without the setting a new task starts without a note."""
+        controller = TaskCrudController(
+            repository=repository,
+            config=Config(),
+            time_provider=FakeTimeProvider(),
+            notes_repository=self.notes_repository,
+        )
+
+        result = controller.create_task(name="Task")
+
+        assert not self.notes_repository.has_notes(result.id)

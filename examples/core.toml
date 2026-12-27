@@ -3,7 +3,7 @@
 # Copy this file to ~/.config/taskdog/core.toml (or $XDG_CONFIG_HOME/taskdog/core.toml)
 # to customize business logic defaults.
 #
-# This config is for CORE BUSINESS LOGIC (region, storage).
+# This config is for CORE BUSINESS LOGIC (region, storage, notes).
 # For CLI/TUI infrastructure settings (API connection, input defaults), see cli.toml.
 # For server-specific settings (authentication), see server.toml.
 #
@@ -46,6 +46,17 @@ backend = "sqlite"
 # database_url = "/path/to/custom/tasks.db"
 
 # =============================================================================
+# Note Template
+# =============================================================================
+#
+# Give every new task a note, however it is created (CLI, TUI, MCP, HTTP API).
+
+[notes]
+# Markdown file on the server's machine (default: none)
+# See note_template.md for an example and the supported variables
+# template = "~/.config/taskdog/note_template.md"
+
+# =============================================================================
 # Environment Variables
 # =============================================================================
 #
@@ -54,6 +65,7 @@ backend = "sqlite"
 # - TASKDOG_REGION_COUNTRY: Country code for holidays
 # - TASKDOG_STORAGE_BACKEND: Storage backend type
 # - TASKDOG_STORAGE_DATABASE_URL: Database file path
+# - TASKDOG_NOTES_TEMPLATE: Note template file for new tasks
 
 # =============================================================================
 # Notes

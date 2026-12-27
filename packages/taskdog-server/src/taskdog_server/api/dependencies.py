@@ -117,7 +117,7 @@ def initialize_api_context(
         repository, config, holiday_checker, audit_log_repository
     )
     crud_controller = TaskCrudController(
-        repository, config, time_provider, holiday_checker
+        repository, config, time_provider, holiday_checker, notes_repository
     )
     audit_log_controller = AuditLogController(audit_log_repository, time_provider)
     notes_controller = NotesController(repository, notes_repository)
