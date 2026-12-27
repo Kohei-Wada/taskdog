@@ -240,10 +240,12 @@ class RoundRobinOptimizationStrategy(OptimizationStrategy):
     def _is_past_deadline(
         self, current_date: datetime, deadline: datetime | None
     ) -> bool:
-        """Check if current date is past the deadline."""
+        """Check if current date is past the deadline day."""
         if deadline is None:
             return False
-        return current_date > deadline
+        # Compare at day granularity: allocation is per-day, while start_date
+        # (defaults to now()) and deadline carry times of day (#964)
+        return current_date.date() > deadline.date()
 
     def _build_updated_tasks(
         self,

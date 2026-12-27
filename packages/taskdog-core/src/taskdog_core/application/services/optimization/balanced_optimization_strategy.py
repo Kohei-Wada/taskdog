@@ -145,7 +145,9 @@ class BalancedOptimizationStrategy(OptimizationStrategy):
         made_progress = False
         current_date = params.start_date
 
-        while current_date <= end_date:
+        # Compare at day granularity: allocation is per-day, while start_date
+        # (defaults to now()) and deadline carry times of day (#964)
+        while current_date.date() <= end_date.date():
             if not params.include_all_days and not is_workday(
                 current_date, params.holiday_checker
             ):

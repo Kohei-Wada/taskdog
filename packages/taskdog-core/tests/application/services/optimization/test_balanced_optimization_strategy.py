@@ -133,6 +133,31 @@ class TestBalancedOptimizationStrategy(BaseOptimizationStrategyTest):
         # Task should not be scheduled
         assert len(result.successful_tasks) == 0
 
+    def test_balanced_schedules_on_deadline_day_regardless_of_time(self):
+        """Test that the whole deadline day can be used at any time of day.
+
+        Allocation is day-granular, so neither running after today's deadline
+        nor a deadline earlier in the day than start_date may drop that day.
+        Regression test for #964.
+        """
+        due_today = self.create_task(
+            "Due Today",
+            estimated_duration=2.0,
+            deadline=datetime(2025, 10, 20, 18, 0, 0),
+        )
+        due_tomorrow = self.create_task(
+            "Due Tomorrow Morning",
+            estimated_duration=8.0,
+            deadline=datetime(2025, 10, 21, 9, 0, 0),
+        )
+
+        # Optimizer runs at 19:00 on the first deadline day
+        result = self.optimize_schedule(start_date=datetime(2025, 10, 20, 19, 0, 0))
+
+        assert len(result.failed_tasks) == 0
+        self.assert_total_allocated_hours(due_today, 2.0)
+        self.assert_total_allocated_hours(due_tomorrow, 8.0)
+
 
 class TestBalancedOptimizationStrategyWithHolidays:
     """Test cases for BalancedOptimizationStrategy with holiday handling."""
