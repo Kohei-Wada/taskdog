@@ -8,6 +8,7 @@ from taskdog_core.application.sorters.optimization_task_sorter import (
     OptimizationTaskSorter,
 )
 from taskdog_core.domain.entities.task import Task, TaskStatus
+from taskdog_core.domain.exceptions.task_exceptions import TaskValidationError
 
 
 class TestOptimizationTaskSorter:
@@ -130,3 +131,60 @@ class TestOptimizationTaskSorter:
 
         assert len(result) == 1
         assert result[0].id == 1
+
+    def test_sort_by_slack_prioritizes_larger_task_with_same_deadline(self):
+        """LST sorting puts a larger task before a smaller task with the same deadline."""
+        deadline = datetime(2025, 1, 9, 18, 0, 0)  # 3 days away
+        tasks = [
+            Task(
+                id=1,
+                name="Small task",
+                priority=100,
+                status=TaskStatus.PENDING,
+                deadline=deadline,
+                estimated_duration=1.0,  # 0.25 days -> slack 2.75
+            ),
+            Task(
+                id=2,
+                name="Large task",
+                priority=100,
+                status=TaskStatus.PENDING,
+                deadline=deadline,
+                estimated_duration=8.0,  # 2.0 days -> slack 1.0
+            ),
+        ]
+
+        result = self.sorter.sort_by_slack(tasks, max_hours_per_day=4.0)
+
+        assert [task.id for task in result] == [2, 1]
+
+    def test_sort_by_slack_handles_none_deadline_and_duration(self):
+        """Tasks without deadlines sort last; None duration counts as 0 hours."""
+        tasks = [
+            Task(
+                id=1,
+                name="No deadline",
+                priority=200,
+                status=TaskStatus.PENDING,
+                deadline=None,
+                estimated_duration=10.0,
+            ),
+            Task(
+                id=2,
+                name="No duration",
+                priority=100,
+                status=TaskStatus.PENDING,
+                deadline=datetime(2025, 1, 9, 18, 0, 0),
+                estimated_duration=None,
+            ),
+        ]
+
+        result = self.sorter.sort_by_slack(tasks, max_hours_per_day=4.0)
+
+        assert [task.id for task in result] == [2, 1]
+
+    @pytest.mark.parametrize("max_hours", [0.0, -2.0])
+    def test_sort_by_slack_rejects_non_positive_max_hours(self, max_hours: float):
+        """sort_by_slack raises TaskValidationError for non-positive max_hours_per_day."""
+        with pytest.raises(TaskValidationError):
+            self.sorter.sort_by_slack([], max_hours_per_day=max_hours)

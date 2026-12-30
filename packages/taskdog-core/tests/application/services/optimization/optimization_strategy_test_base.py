@@ -65,6 +65,8 @@ class BaseOptimizationStrategyTest:
         start_date: datetime,
         max_hours_per_day: float = 6.0,
         force_override: bool = False,
+        buffer_hours_per_day: float = 0.0,
+        deadline_margin_days: int = 0,
     ):
         """Helper to run optimization with the algorithm being tested.
 
@@ -72,6 +74,8 @@ class BaseOptimizationStrategyTest:
             start_date: Start date for optimization
             max_hours_per_day: Maximum hours per day (default: 6.0)
             force_override: Whether to force override existing schedules (default: False)
+            buffer_hours_per_day: Hours per day reserved for unplanned work (default: 0.0)
+            deadline_margin_days: Days subtracted from each task's deadline (default: 0)
 
         Returns:
             OptimizationOutput from the use case
@@ -81,6 +85,8 @@ class BaseOptimizationStrategyTest:
             max_hours_per_day=max_hours_per_day,
             algorithm_name=self.algorithm_name,
             force_override=force_override,
+            buffer_hours_per_day=buffer_hours_per_day,
+            deadline_margin_days=deadline_margin_days,
         )
         return self.optimize_use_case.execute(optimize_input)
 

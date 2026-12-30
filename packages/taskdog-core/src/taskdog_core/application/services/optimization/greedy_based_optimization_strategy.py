@@ -108,7 +108,12 @@ class GreedyBasedOptimizationStrategy(OptimizationStrategy):
         if task_copy is None:
             return None
 
-        effective_deadline = task_copy.deadline
+        effective_deadline = (
+            task_copy.deadline - timedelta(days=params.deadline_margin_days)
+            if task_copy.deadline and params.deadline_margin_days > 0
+            else task_copy.deadline
+        )
+        effective_max_hours = params.max_hours_per_day - params.buffer_hours_per_day
 
         current_date = params.start_date
         remaining_hours = task_copy.estimated_duration
@@ -135,7 +140,7 @@ class GreedyBasedOptimizationStrategy(OptimizationStrategy):
             available_hours = calculate_available_hours(
                 daily_allocations,
                 date_obj,
-                params.max_hours_per_day,
+                effective_max_hours,
             )
 
             if available_hours > SCHEDULING_EPSILON:
