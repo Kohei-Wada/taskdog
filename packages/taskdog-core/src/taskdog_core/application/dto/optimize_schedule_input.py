@@ -15,6 +15,9 @@ class OptimizeScheduleInput:
         algorithm_name: Name of optimization algorithm to use
         task_ids: Specific task IDs to optimize (None means all schedulable tasks)
         include_all_days: If True, schedule tasks on weekends and holidays too (default: False)
+        buffer_hours_per_day: Hours per day reserved for unplanned work (default: 0.0)
+        deadline_margin_days: Days subtracted from each task's deadline as a safety
+            margin (default: 0)
     """
 
     start_date: datetime
@@ -23,3 +26,5 @@ class OptimizeScheduleInput:
     algorithm_name: str
     task_ids: list[int] | None = None
     include_all_days: bool = False
+    buffer_hours_per_day: float = 0.0
+    deadline_margin_days: int = 0

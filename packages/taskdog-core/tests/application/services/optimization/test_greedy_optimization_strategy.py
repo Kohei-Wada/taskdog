@@ -2,6 +2,9 @@
 
 from datetime import date, datetime
 
+import pytest
+
+from taskdog_core.domain.exceptions.task_exceptions import TaskValidationError
 from tests.application.services.optimization.optimization_strategy_test_base import (
     BaseOptimizationStrategyTest,
 )
@@ -251,3 +254,66 @@ class TestGreedyOptimizationStrategy(BaseOptimizationStrategyTest):
 
         assert len(result.failed_tasks) == 0
         assert len(result.successful_tasks) == 1
+
+    def test_greedy_reserves_buffer_hours_per_day(self):
+        """Buffer hours reduce daily capacity reserved for unplanned work."""
+        task = self.create_task(
+            "Buffered Task",
+            estimated_duration=8.0,
+            deadline=datetime(2025, 10, 31, 18, 0, 0),
+        )
+
+        result = self.optimize_schedule(
+            start_date=datetime(2025, 10, 20, 9, 0, 0),
+            max_hours_per_day=6.0,
+            buffer_hours_per_day=2.0,
+        )
+
+        assert len(result.successful_tasks) == 1
+        updated_task = self.repository.get_by_id(task.id)
+        assert updated_task is not None
+        assert updated_task.daily_allocations == {
+            date(2025, 10, 20): 4.0,
+            date(2025, 10, 21): 4.0,
+        }
+
+    def test_greedy_applies_deadline_margin_days(self):
+        """Deadline margin shifts the effective deadline earlier."""
+        # 12h at 6h/day needs Mon-Tue (Oct 20-21); deadline Oct 22 minus 2 days = Oct 20
+        self.create_task(
+            "Margin Task",
+            estimated_duration=12.0,
+            deadline=datetime(2025, 10, 22, 18, 0, 0),
+        )
+
+        result = self.optimize_schedule(
+            start_date=datetime(2025, 10, 20, 9, 0, 0),
+            max_hours_per_day=6.0,
+            deadline_margin_days=2,
+        )
+
+        assert len(result.successful_tasks) == 0
+        assert len(result.failed_tasks) == 1
+
+    def test_greedy_rejects_invalid_buffer_and_margin(self):
+        """Invalid buffer_hours_per_day or deadline_margin_days raise TaskValidationError."""
+        with pytest.raises(TaskValidationError):
+            self.optimize_schedule(
+                start_date=datetime(2025, 10, 20, 9, 0, 0),
+                max_hours_per_day=6.0,
+                buffer_hours_per_day=6.0,
+            )
+
+        with pytest.raises(TaskValidationError):
+            self.optimize_schedule(
+                start_date=datetime(2025, 10, 20, 9, 0, 0),
+                max_hours_per_day=6.0,
+                buffer_hours_per_day=-1.0,
+            )
+
+        with pytest.raises(TaskValidationError):
+            self.optimize_schedule(
+                start_date=datetime(2025, 10, 20, 9, 0, 0),
+                max_hours_per_day=6.0,
+                deadline_margin_days=-1,
+            )
