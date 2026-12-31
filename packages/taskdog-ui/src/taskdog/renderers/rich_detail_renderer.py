@@ -55,6 +55,7 @@ class RichDetailRenderer:
         """Add time-related fields to table."""
         table.add_row("Created", DateTimeFormatter.format_created(task.created_at))
         table.add_row("Updated", DateTimeFormatter.format_updated(task.updated_at))
+        table.add_row("Version", str(task.version))
 
         if task.planned_start:
             table.add_row(

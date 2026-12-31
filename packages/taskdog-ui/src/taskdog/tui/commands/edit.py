@@ -7,6 +7,7 @@ from taskdog.tui.events import TaskUpdated
 from taskdog.tui.forms.task_form_fields import TaskFormData
 from taskdog_core.application.dto.task_dto import TaskDetailDto
 from taskdog_core.application.dto.task_operation_output import TaskOperationOutput
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 
 
 class EditCommand(TUICommandBase):
@@ -101,6 +102,7 @@ class EditCommand(TUICommandBase):
         # Update task via API client with only changed fields
         result = self.context.api_client.update_task(
             task_id=task.id,
+            expected_version=task.version,
             name=form_data.name if form_data.name != task.name else None,
             priority=form_data.priority
             if form_data.priority != task.priority
@@ -144,7 +146,12 @@ class EditCommand(TUICommandBase):
         updated_fields: list[str] = []
         updated_task: TaskOperationOutput | TaskDetailDto
         if fields_changed:
-            updated_task, updated_fields = self._update_task_fields(task, form_data)
+            try:
+                updated_task, updated_fields = self._update_task_fields(task, form_data)
+            except ConflictError as e:
+                self.notify_error("Edit not saved. Reopen the task to try again", e)
+                self.reload_tasks()
+                return
         else:
             updated_task = task
 

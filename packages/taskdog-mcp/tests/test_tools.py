@@ -215,6 +215,7 @@ class TestTaskCrudTools:
         assert len(result["tasks"]) == 1
         task = result["tasks"][0]
         assert task["id"] == 1
+        assert task["version"] == 1
         assert task["name"] == "Test Task"
         assert task["status"] == "PENDING"
         assert task["priority"] == 50
@@ -243,6 +244,7 @@ class TestTaskCrudTools:
         assert client.create_task.call_args.kwargs["name"] == "New Task"
         assert result["id"] == 1
         assert result["name"] == "New Task"
+        assert result["version"] == 1
         assert result["status"] == "PENDING"
         assert result["priority"] == 50
         assert result["message"] == "Task 'New Task' created successfully"
@@ -355,6 +357,29 @@ class TestTaskCrudTools:
             assert call_kwargs[key] == expected_value
         assert result["id"] == 1
 
+    def test_update_task_reads_version_when_omitted(self) -> None:
+        """An update without an explicit version pins the read and returns the new version."""
+        from mcp.server import MCPServer
+        from taskdog_mcp.tools import task_crud
+
+        from taskdog_core.application.dto.update_task_output import TaskUpdateOutput
+
+        client = create_mock_client()
+        client.get_task_by_id.return_value.task.version = 7
+        updated = create_mock_task_operation_output(name="Revised")
+        updated.version = 8
+        client.update_task.return_value = TaskUpdateOutput(
+            task=updated, updated_fields=["name"]
+        )
+
+        mcp = MCPServer("test")
+        task_crud.register_tools(mcp, client)
+        result = mcp._tool_manager._tools["update_task"].fn(task_id=1, name="Revised")
+
+        client.get_task_by_id.assert_called_once_with(1)
+        assert client.update_task.call_args.kwargs["expected_version"] == 7
+        assert result["version"] == 8
+
     @pytest.mark.parametrize(
         "invalid_datetime",
         [
@@ -444,6 +469,7 @@ class TestTaskCrudTools:
             update_task_fn(
                 task_id=1, deadline="2030-01-10T18:00:00", clear=["deadline"]
             )
+        client.get_task_by_id.assert_not_called()
         client.update_task.assert_not_called()
 
     def test_update_task_clear_over_mcp_client(self) -> None:
@@ -581,6 +607,7 @@ class TestTaskCrudTools:
         client.get_task_by_id.assert_called_once_with(1)
         assert result["id"] == 1
         assert result["name"] == "Test Task"
+        assert result["version"] == 1
         assert result["notes"] == "# Notes\nSome notes here"
         assert result["priority"] == 50
         assert result["tags"] == ["test"]
@@ -963,6 +990,7 @@ class TestTaskBulkTools:
         assert [t["id"] for t in result["tasks"]] == [3, 1]
         assert result["tasks"][0] == {
             "id": 3,
+            "version": 1,
             "name": "Task 3",
             "status": "PENDING",
             "priority": 50,

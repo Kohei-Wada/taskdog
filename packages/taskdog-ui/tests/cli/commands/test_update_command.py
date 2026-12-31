@@ -25,6 +25,7 @@ class TestUpdateCommand:
     def test_update_name(self):
         """Test updating task name."""
         # Setup
+        self.api_client.get_task_by_id.return_value.task.version = 7
         mock_task = MagicMock()
         mock_result = MagicMock()
         mock_result.task = mock_task
@@ -40,7 +41,32 @@ class TestUpdateCommand:
         assert result.exit_code == 0
         call_kwargs = self.api_client.update_task.call_args[1]
         assert call_kwargs["name"] == "New name"
+        self.api_client.get_task_by_id.assert_called_once_with(1)
+        assert call_kwargs["expected_version"] == 7
         self.console_writer.task_fields_updated.assert_called_once()
+
+    def test_update_with_explicit_version_skips_fetch(self):
+        result = self.runner.invoke(
+            update_command,
+            ["1", "--name", "New name", "--expected-version", "3"],
+            obj=self.cli_context,
+        )
+
+        assert result.exit_code == 0, result.output
+        self.api_client.get_task_by_id.assert_not_called()
+        assert self.api_client.update_task.call_args.kwargs["expected_version"] == 3
+
+    def test_update_rejects_invalid_version(self):
+        result = self.runner.invoke(
+            update_command,
+            ["1", "--priority", "2", "--expected-version", "0"],
+            obj=self.cli_context,
+        )
+
+        assert result.exit_code == 2
+        assert "Invalid value for '--expected-version'" in result.output
+        self.api_client.get_task_by_id.assert_not_called()
+        self.api_client.update_task.assert_not_called()
 
     def test_update_name_empty_error(self):
         """Test error when name is empty."""

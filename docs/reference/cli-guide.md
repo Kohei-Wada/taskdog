@@ -24,16 +24,21 @@ taskdog add "Write report" -D "2027-10-25 18:00:00" -e 4
 ### update - Multi-field update
 
 ```bash
-taskdog update ID [--name NAME] [--priority N] [--status STATUS] [--planned-start DATE] [--planned-end DATE] [--deadline DATE] [--estimated-duration HOURS]
+taskdog update ID [--expected-version N] [--name NAME] [--priority N] [--status STATUS] [--planned-start DATE] [--planned-end DATE] [--deadline DATE] [--estimated-duration HOURS]
 ```
 
 Update multiple task fields at once. Dates must be given as `"YYYY-MM-DD HH:MM:SS"`.
+
+To protect an edit based on an earlier read, pass the version from `taskdog show ID`
+with `--expected-version`. Without this option, `update` fetches the current version
+just before saving. If the task has changed since the specified or fetched version,
+the update fails. Run `taskdog show ID` again to review the changes before retrying.
 
 **Examples:**
 
 ```bash
 taskdog update 1 --priority 200 --deadline "2027-10-25 18:00:00"
-taskdog update 2 --name "New task name"
+taskdog update 2 --name "New task name" --expected-version 3
 ```
 
 ## Task Management
