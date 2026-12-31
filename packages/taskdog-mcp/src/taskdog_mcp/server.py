@@ -12,7 +12,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from taskdog_client import TaskdogApiClient
 
-from taskdog_core.domain.exceptions.task_exceptions import TaskError
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError, TaskError
 from taskdog_mcp.config.mcp_config_manager import McpConfig, load_mcp_config
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,10 @@ class TaskdogMCPServer(MCPServer):
         def wrapper(*fn_args: Any, **fn_kwargs: Any) -> Any:
             try:
                 return fn(*fn_args, **fn_kwargs)
+            except ConflictError as e:
+                raise ToolError(
+                    f"{e}. Call get_task to review the latest changes before retrying."
+                ) from e
             except (TaskError, ValueError) as e:
                 raise ToolError(str(e)) from e
 

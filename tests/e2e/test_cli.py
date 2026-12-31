@@ -266,6 +266,28 @@ def test_update_changes_fields_shown_by_show(
     assert "not found" in cli("show", str(_MISSING_ID), exit_code=1)
 
 
+def test_update_rejects_stale_version(
+    cli: TaskdogCli, client: TaskdogApiClient
+) -> None:
+    task = client.create_task(name="Draft")
+    task_id = str(task.id)
+    assert re.search(rf"Version\s+{task.version}\b", cli("show", task_id))
+
+    client.update_task(task.id, name="Other edit")
+    out = cli(
+        "update",
+        task_id,
+        "--name",
+        "Stale edit",
+        "--expected-version",
+        str(task.version),
+        exit_code=1,
+    )
+
+    assert "Conflict" in out
+    assert client.get_task_by_id(task.id).task.name == "Other edit"
+
+
 def test_note_saves_what_the_editor_writes(
     cli: TaskdogCli, client: TaskdogApiClient, tmp_path: Path
 ) -> None:

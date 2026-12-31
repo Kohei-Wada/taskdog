@@ -6,9 +6,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from taskdog.tui.commands.edit import EditCommand
+from taskdog.tui.events import TasksRefreshed
 from taskdog.tui.forms.task_form_fields import TaskFormData
 from taskdog_core.application.dto.task_dto import TaskDetailDto
 from taskdog_core.domain.entities.task import TaskStatus
+from taskdog_core.domain.exceptions.task_exceptions import ConflictError
 
 
 def create_task_detail_dto(
@@ -22,10 +24,12 @@ def create_task_detail_dto(
     is_fixed: bool = False,
     depends_on: list[int] | None = None,
     tags: list[str] | None = None,
+    version: int = 1,
 ) -> TaskDetailDto:
     """Helper to create TaskDetailDto with defaults."""
     return TaskDetailDto(
         id=task_id,
+        version=version,
         name=name,
         priority=priority,
         status=TaskStatus.PENDING,
@@ -84,6 +88,33 @@ def create_form_data(
         depends_on=depends_on or [],
         tags=tags or [],
     )
+
+
+def test_stale_edit_refreshes_without_changing_dependencies() -> None:
+    """A concurrent edit must invalidate the whole form, including dependencies."""
+    app = MagicMock()
+    context = MagicMock()
+    context.selection.get_selected_task_id.return_value = 1
+    client = context.api_client
+    client.get_task_by_id.return_value.task = create_task_detail_dto(
+        version=7, depends_on=[2]
+    )
+    conflict = ConflictError(task_id=1, expected_version=7)
+    client.update_task.side_effect = conflict
+
+    EditCommand(app, context).execute()
+    submit = app.push_screen.call_args.args[1]
+    submit(create_form_data(name="New name", depends_on=[3]))
+
+    client.get_task_by_id.assert_called_once_with(1)
+    client.update_task.assert_called_once()
+    assert client.update_task.call_args.kwargs["expected_version"] == 7
+    client.add_dependency.assert_not_called()
+    client.remove_dependency.assert_not_called()
+    app.notify.assert_called_once()
+    assert str(conflict) in app.notify.call_args.args[0]
+    app.post_message.assert_called_once()
+    assert isinstance(app.post_message.call_args.args[0], TasksRefreshed)
 
 
 class TestEditCommandDetectChanges:

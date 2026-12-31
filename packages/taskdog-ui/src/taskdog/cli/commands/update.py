@@ -72,6 +72,12 @@ def _validate_name(
     default=None,
     help="Estimated duration in hours (e.g., 2.5)",
 )
+@click.option(
+    "--expected-version",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Only update this version from 'taskdog show' (default: fetch before updating).",
+)
 @click.pass_context
 @handle_task_errors("updating task")
 def update_command(
@@ -84,6 +90,7 @@ def update_command(
     planned_end: datetime | None,
     deadline: datetime | None,
     estimated_duration: float | None,
+    expected_version: int | None,
 ) -> None:
     """Update multiple task properties at once.
 
@@ -103,7 +110,9 @@ def update_command(
     ctx_obj: CliContext = ctx.obj
     console_writer = ctx_obj.console_writer
 
-    # Update task via API client
+    if expected_version is None:
+        expected_version = ctx_obj.api_client.get_task_by_id(task_id).task.version
+
     result = ctx_obj.api_client.update_task(
         task_id=task_id,
         name=name,
@@ -113,6 +122,7 @@ def update_command(
         planned_end=planned_end,
         deadline=deadline,
         estimated_duration=estimated_duration,
+        expected_version=expected_version,
     )
 
     if not result.updated_fields:

@@ -62,9 +62,10 @@ def str_list(values: Any) -> list[Any]:
 
 
 def task_result(task: Any, message: str, **extra: Any) -> dict[str, Any]:
-    """Standard mutation result: id, name, status, then extras and message."""
+    """Standard mutation result with the version for subsequent updates."""
     return {
         "id": task.id,
+        "version": task.version,
         "name": task.name,
         "status": task.status.value,
         **extra,
@@ -76,6 +77,7 @@ def task_summary(task: Any) -> dict[str, Any]:
     """Compact task representation used by the list tools."""
     return {
         "id": task.id,
+        "version": task.version,
         "name": task.name,
         "status": task.status.value,
         "priority": task.priority,

@@ -15,7 +15,10 @@ from taskdog_core.application.dto.bulk_operation_output import (
     BulkOperationOutput,
     BulkTaskResultOutput,
 )
-from taskdog_core.domain.exceptions.task_exceptions import TaskNotFoundException
+from taskdog_core.domain.exceptions.task_exceptions import (
+    ConflictError,
+    TaskNotFoundException,
+)
 
 
 class TestCreateMcpServer:
@@ -98,6 +101,26 @@ class TestToolErrorMessages:
         assert result.is_error
         assert isinstance(result.content[0], TextContent)
         assert "Task with ID 999 not found" in result.content[0].text
+
+    async def test_update_conflict_preserves_read_version_and_reports_error(
+        self,
+    ) -> None:
+        api_client = MagicMock()
+        api_client.update_task.side_effect = ConflictError(7, 3)
+
+        result = await self._call_tool(
+            api_client,
+            "update_task",
+            {"task_id": 7, "name": "Revised", "expected_version": 3},
+        )
+
+        api_client.get_task_by_id.assert_not_called()
+        api_client.update_task.assert_called_once()
+        assert api_client.update_task.call_args.kwargs["expected_version"] == 3
+        assert result.is_error
+        assert isinstance(result.content[0], TextContent)
+        assert "expected version 3" in result.content[0].text
+        assert "get_task" in result.content[0].text
 
     async def test_value_error_message_is_returned(self) -> None:
         result = await self._call_tool(

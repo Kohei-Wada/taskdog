@@ -86,6 +86,7 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         task = result.task
         return {
             "id": task.id,
+            "version": task.version,
             "name": task.name,
             "status": task.status.value,
             "priority": task.priority,
@@ -159,6 +160,7 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
         planned_start: str | None = None,
         planned_end: str | None = None,
         clear: list[ClearableField] | None = None,
+        expected_version: int | None = None,
     ) -> dict[str, Any]:
         """Update an existing task.
 
@@ -177,6 +179,8 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
             planned_end: New planned end datetime in ISO format (e.g., '2025-12-11T17:00:00')
             clear: Fields to remove (deadline, estimated_duration, planned_start,
                 planned_end); a field can't be both set and cleared
+            expected_version: Pass the version from your last read to reject
+                stale edits. If omitted, fetch the version just before updating.
 
         Returns:
             Updated task data
@@ -194,6 +198,11 @@ def register_tools(mcp: MCPServer, client: TaskdogApiClient) -> None:
 
         result = client.update_task(
             task_id=task_id,
+            expected_version=(
+                expected_version
+                if expected_version is not None
+                else client.get_task_by_id(task_id).task.version
+            ),
             name=name,
             priority=priority,
             tags=tags,

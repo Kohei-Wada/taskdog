@@ -84,6 +84,12 @@ Or with uv (for development):
 - `delete_task` - Delete/archive a task
 - `restore_task` - Restore an archived task
 
+When editing a task you have read, pass its `version` from `get_task` or
+`list_tasks` as `expected_version` to `update_task`. If the task has changed,
+the update fails. Call `get_task` and review the changes before trying again.
+Without `expected_version`, the tool reads the version just before updating,
+so it can only detect changes made after that read.
+
 ### Lifecycle
 
 - `start_task` - Start working on a task
